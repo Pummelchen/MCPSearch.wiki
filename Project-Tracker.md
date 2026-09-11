@@ -6,8 +6,8 @@
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** after a 50-query volume soak with every available provider switched
-on. Suite at 216 tests.
+**Last updated:** after adding a self-hosted SearXNG deployment as a no-key provider.
+Suite at 216 tests.
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -120,6 +120,22 @@ encoded as executable tests.
   "All eligible search providers failed" instead of the actual reason, so
   `provider=startpage` gave no clue that Startpage was unavailable. The error now carries
   per-provider reasons.
+
+### Self-hosted search (commit `e150388`)
+
+- ✅ **Local SearXNG running as a no-key provider.** `deploy/docker-compose.yml` plus a
+  `settings.yml` that enables `search.formats: [json]` — the one change the stock image
+  needs. Reads Google and Brave without any account.
+- ✅ **`scripts/searxng_health.py`** checks reachability, JSON enablement and per-engine
+  contribution. The last of those matters because SearXNG degrades silently: an engine
+  can be CAPTCHA-blocked while the instance still answers, so an index disappears
+  without any error.
+- ✅ **Measured: 25/25 queries, 0 failures, 4.1 s/query** alongside Tavily. The free
+  Parallel tier exhausts at exactly 20 calls, so a self-hosted instance is a strictly
+  better fallback.
+- ⚠️ **Honest limit:** engines rate limit our IP independently of the instance. Brave
+  returned "too many requests" and DuckDuckGo "CAPTCHA" under rapid querying, leaving
+  Google CSE carrying most results. Self-hosting removes the key, not the ceiling.
 
 ## Open — code
 
@@ -254,6 +270,17 @@ free provider that matched Tavily on quality was therefore unavailable as a fall
   August 2025.
 
 ## Ideas
+
+- 💡 **Use the node cluster as multiple search vantage points.** Four Mac Minis plus this
+  machine are reachable (8 CPU / 8 GB each) and all authenticate by SSH key. Engines
+  block by IP, and DuckDuckGo is CAPTCHA-blocked from this machine specifically, so
+  running a SearXNG instance per node would give each one an independent IP and could
+  restore the indexes that are currently lost. Untested. A smaller first step is a
+  shared result cache, since the cluster adds reach rather than index depth.
+- 💡 **Local result cache.** 24 GB of RAM here and ~70 GB free disk. The in-process cache
+  is already bounded at 256 entries; a disk-backed cache would cut upstream calls
+  substantially for repeated developer queries and reduce engine rate limiting.
+
 
 - 💡 Disk cache for repeated coding-agent workflows (v1 is in-memory only).
 - 💡 Optional provider-specific parameter passthrough behind an explicit flag.

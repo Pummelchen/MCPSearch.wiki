@@ -120,6 +120,41 @@ than silently starting the wrong transport.
 
 See **[Compatibility](Compatibility)** for client-specific configuration.
 
+## Self-hosting search (no vendor keys)
+
+A local SearXNG instance aggregates Google and Brave without any account, so it removes
+the dependency on vendor API keys for the bulk of traffic. Our adapter supports it
+directly through `SEARXNG_BASE_URL`.
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d
+export SEARXNG_BASE_URL=http://127.0.0.1:8888
+```
+
+Then verify it, rather than assuming it works:
+
+```bash
+python3 scripts/searxng_health.py http://127.0.0.1:8888
+```
+
+The two things that break, and why the check covers them:
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| HTTP 403 on every search | The stock image serves only `html`; `format=json` is refused | Add `json` under `search.formats` in `settings.yml` (already done in `deploy/`) |
+| Results are thin, or an index silently disappears | An upstream engine is CAPTCHA-blocked or rate limited; SearXNG still returns results from the others | Check `unresponsive_engines` in the health output |
+
+**What self-hosting does and does not give you.** It removes the vendor key, gives you
+configuration control, and keeps traffic on your own machine. It does **not** grant
+unlimited upstream access: engines rate limit your IP independently of the instance.
+Measured here, Brave reported "too many requests" and DuckDuckGo "CAPTCHA" under rapid
+querying, leaving Google CSE carrying most results. Treat it as a better no-key fallback,
+not as an unlimited index.
+
+Measured over 25 queries in balanced mode alongside Tavily: SearXNG participated in
+**25/25 with 0 failures** at 4.1 s/query, whereas the free Parallel tier exhausted its
+quota at exactly 20 calls.
+
 ## Verifying the install
 
 Run the server directly and complete a handshake:
