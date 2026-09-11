@@ -7,7 +7,7 @@
 Status of work on MCPSearch. **Updated after every push.**
 
 **Last updated:** after a live provider comparison of the query "why unix failed the
-top 500 list", which exposed a fusion defect.
+top 500 list", which exposed a fusion defect. Suite at 215 tests.
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
