@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 215 (plus 7 opt-in live tests) |
+| Tests | 216 (plus 7 opt-in live tests) |
 | Runtime | ~6 seconds |
 | External network | **not required** |
 | Warnings | none, from a clean build |
@@ -178,6 +178,21 @@ also asserts that defaults are documented in descriptions rather than declared, 
 every required-but-optional property is nullable so a strict client can omit it.
 
 See **[Compatibility](Compatibility)** for why each rule exists.
+
+## Volume soak
+
+```bash
+python3 scripts/soak.py --queries 50 --mode balanced
+```
+
+Runs a list of realistic coding-agent queries through the real binary and reports
+per-query outcome, provider participation, failure categories and end-of-run provider
+health. It exists because quota and rate-limit behaviour only appears over a sustained
+run: a single-query test cannot show that an anonymous tier allows exactly 20 calls, or
+that a scraper's throttle turns into one error per query once it is exhausted.
+
+It is opt-in, spends real credits, and is not part of CI. The measured limits are
+recorded on the [Project Tracker](Project-Tracker).
 
 ## Not covered here
 

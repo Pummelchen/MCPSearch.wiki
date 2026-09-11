@@ -6,8 +6,8 @@
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** after a live provider comparison of the query "why unix failed the
-top 500 list", which exposed a fusion defect. Suite at 215 tests.
+**Last updated:** after a 50-query volume soak with every available provider switched
+on. Suite at 216 tests.
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -123,6 +123,16 @@ encoded as executable tests.
 
 ## Open — code
 
+- 🔧 **Local rate limits are too conservative for a single-provider setup.** DuckDuckGo
+  is throttled to one query per ~10s and, with no other provider configured, that turns
+  into a hard error 41 times out of 50 rather than a slow answer. The limiter should
+  either back off *within* a search's time budget or the orchestrator should surface a
+  clear "throttled, retry in Ns" rather than an error per query.
+- 🔧 **A skip should not consume a fan-out slot.** When `balanced` picks two providers
+  and one is skipped by its breaker or limiter, the slot is wasted even though a third
+  provider was eligible and free. Refilling from the remaining candidates would make the
+  free providers usable as genuine fallbacks.
+
 - 🔧 **Per-result upstream-engine attribution.** The duplication discount relies on the
   upstream engines an aggregator *reports for the whole response*, which is coarser than
   per-result attribution. A server that reported its engines per result would let the
@@ -172,6 +182,37 @@ CI found three defects that local builds had hidden:
 - 🔧 **First tagged release**, now that CI is green.
 
 ---
+
+### Volume soak: measured provider limits (commit `f8a4aec`)
+
+50 realistic queries through the real binary, with every provider we have credentials
+for switched on (Tavily, DuckDuckGo, Startpage, Parallel). Tavily is the only keyed
+provider; the other three are free.
+
+**Measured limits — these are now facts, not estimates:**
+
+| Provider | Behaviour over 50 queries | Verdict |
+| --- | --- | --- |
+| Tavily | 50/50 succeeded, 1 credit each | Reliable while credits last |
+| Parallel (anonymous) | **exactly 20 successes, then 429** | Free tier is ~20 calls per window |
+| DuckDuckGo | **9/50**, one query per ~10s | Usable as a fallback, not a main provider |
+| Startpage | 0 results, blocked by Anubis | Unusable, as documented |
+
+**What the run proved about resilience.** With Tavily and Parallel both in play, Parallel
+exhausting its quota degraded the search rather than breaking it: 50 queries produced 241
+results and a single hard error, and Tavily carried every query. The circuit breaker
+stopped hammering the rate-limited provider after 5 rejections and then skipped it
+(24 further skips) instead of repeating failed calls.
+
+**A design flaw the soak exposed.** That single hard error was query 44, where the
+breaker had opened on Parallel *and* the local token bucket was momentarily empty for
+Tavily. The request was reported as `invalidRequest: all eligible providers were
+skipped` — blaming the caller's query for a transient local condition. Fixed: locally
+skipped providers now raise a retryable `temporarilyUnavailable`.
+
+**A usability finding.** DuckDuckGo never ran in the balanced soak (0/50) because the
+mode consults only the two highest-ranked providers, which are Tavily and Parallel. The
+free provider that matched Tavily on quality was therefore unavailable as a fallback.
 
 ## Open — HTTP transport
 
