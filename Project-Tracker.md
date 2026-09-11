@@ -6,8 +6,7 @@
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** commit `26dc7ce` — "Remove a phantom resource bundle that broke
-clean checkouts". CI is green.
+**Last updated:** commit `6974d65` — "Slim the README and point to the wiki for detail".
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -42,6 +41,21 @@ Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 - ✅ Provider enum pinned against `ProviderID` so it cannot drift.
 
 ---
+
+### Documentation (commit `6974d65`)
+
+- ✅ Repository README slimmed from 296 to 105 lines: what the project is, why it is
+  worth using, quick start, tool and provider tables, CI badge, and a linked index of
+  wiki pages. Reference detail moved here rather than being duplicated.
+- ✅ Wiki expanded to eleven navigable pages with a consistent navigation strip and
+  verified internal links: Home, Installation, Tools Reference, Architecture, Providers,
+  Configuration, Reliability, Security, Testing, Troubleshooting and this tracker.
+- ✅ The two missing reference pages were written: **Installation** (requirements,
+  building, client configuration, verification) and **Tools Reference** (every argument,
+  response field, mode, error category and example call).
+- ✅ **Reliability** was added as its own page, documenting the timeouts, retries,
+  circuit breakers, rate limits and cache that enforce the "one vendor outage never
+  fails a search" rule, including the failover matrix.
 
 ## Open — code
 
