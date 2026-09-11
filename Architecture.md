@@ -1,83 +1,138 @@
-# Architecture
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · Architecture · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
 
-## Layering
+---
+
+## Overview
+
+MCPSearch is layered so that no vendor detail can reach the protocol surface and no
+protocol detail can reach a provider.
 
 ```
 MCP layer — Sources/SwiftWebSearchMCP
-  main.swift          boot: config -> pipeline -> server -> stdio
+  main.swift          boot: configuration -> pipeline -> server -> stdio
   MCPServer.swift     Server construction, ListTools, CallTool routing
   ToolHandlers.swift  web_search / web_open / web_search_status
   ToolSchemas.swift   JSON Schemas, argument parsing, result formatting
+        |
         |  knows MCP; knows nothing about any vendor
         v
 Core — Sources/WebSearchCore
-  Search/    orchestrator, registry, fusion, cache, breakers, health, errors
-  Providers/ one adapter per vendor, all behind SearchProvider
-  Fetch/     URL policy, HTTP fetcher, SwiftSoup extraction, Jina fallback
-  Support/   HTTP client, retry policy, config, logging, clocks, JSON coding
+  Search/     orchestrator, registry, fusion, cache, breakers, health, errors
+  Providers/  one adapter per vendor, all behind SearchProvider
+  Fetch/      URL policy, HTTP fetcher, SwiftSoup extraction, Jina fallback
+  Support/    HTTP client, retry policy, configuration, logging, clocks, JSON coding
 ```
 
 The dependency arrow points one way. `WebSearchCore` does not import MCP, and no
-provider knows MCP exists. That is what makes vendor churn cheap: adding or removing a
-provider touches one adapter file plus the factory.
+provider knows MCP exists. Adding or removing a vendor therefore touches one adapter
+file plus the factory.
 
-`SwiftWebSearchMCP` owns all MCP coupling because the SDK's `Value` type is needed to
-build tool results, and keeping it out of the core means the core is testable without a
+All MCP coupling lives in the executable because the SDK's `Value` type is required to
+build tool results. Keeping it out of the core means the core is testable without a
 transport.
 
-## A search request
+### Source layout
 
-1. `ToolHandlers.webSearch` validates arguments into a `SearchRequest`.
-2. `ProviderRegistry.select` picks candidates. Explicit `provider=` takes the explicit
-   path and fails loudly if that provider is unusable. Otherwise providers are chosen
-   by tier: independent indexes, then other direct providers, then aggregators, then
-   opt-in scrapers — bounded by the mode (1 / 2 / 3).
-3. `SearchOrchestrator` checks the cache, then fans out **concurrently** under one
-   wall-clock budget per mode (12 s / 15 s / 20 s). Each provider is gated first by its
-   circuit breaker and rate limiter.
-4. Failures are converted into `ProviderFailure` records rather than thrown, so one bad
-   provider cannot abort the fan-out.
-5. In `thorough` mode only, if the fused set is thin, one *unattempted* aggregator may
-   be called for extra coverage.
-6. `RankFusion` deduplicates by canonical URL and scores with weighted RRF.
-7. The result carries both compact text and structured content.
+| Path | Responsibility |
+| --- | --- |
+| `Sources/SwiftWebSearchMCP/main.swift` | Configuration, composition, stdio boot |
+| `Sources/SwiftWebSearchMCP/MCPServer.swift` | Tool registration |
+| `Sources/SwiftWebSearchMCP/ToolHandlers.swift` | Argument validation, error mapping |
+| `Sources/WebSearchCore/Search/SearchOrchestrator.swift` | Fan-out, failover, deadlines |
+| `Sources/WebSearchCore/Search/ProviderRegistry.swift` | Eligibility and selection |
+| `Sources/WebSearchCore/Search/RankFusion.swift` | Deduplication and scoring |
+| `Sources/WebSearchCore/Providers/` | One file per vendor |
+| `Sources/WebSearchCore/Fetch/` | `web_open` pipeline and SSRF policy |
 
-## Fusion and source families
+---
+
+## Lifecycle of a search
+
+1. **Validate.** `ToolHandlers.webSearch` turns arguments into a `SearchRequest`,
+   clamping rather than rejecting where that is more useful.
+2. **Select.** `ProviderRegistry.select` chooses candidates. An explicit `provider=`
+   takes the explicit path and fails loudly if that provider is unusable. Otherwise
+   providers are chosen by tier — independent indexes, other direct providers,
+   aggregators, opt-in scrapers — bounded by the mode (1 / 2 / 3).
+3. **Check the cache.** Keyed on query, filters, mode and provider set.
+4. **Fan out concurrently** under one wall-clock budget per mode. Each provider is
+   gated first by its circuit breaker, then its rate limiter.
+5. **Contain failures.** Errors become `ProviderFailure` records instead of being
+   thrown, so one bad provider cannot abort the fan-out.
+6. **Optional extra coverage.** In `thorough` mode only, if the fused set is thin, one
+   aggregator that has *not* already been attempted may be called.
+7. **Fuse.** `RankFusion` deduplicates by canonical URL and scores with weighted RRF.
+8. **Return** compact text and structured content together.
+
+---
+
+## Rank fusion
 
 Provider relevance scores are not comparable across vendors, so fusion is rank-based:
 
 ```
-score(result) = Σ (providerWeight × familyWeight) / (k + rank)      k = 60
+score(result) = Σ  (providerWeight × familyWeight) / (k + rank)        k = 60
 ```
 
-Weight factors:
-- independent crawler index (`brave`, `mojeek`, `tavily`): full weight
-- aggregators (`searxng`, `open_web_search`, `parallel`): × 0.7, applied **once**
-- opt-in scrapers (`duckduckgo`, `startpage`): × 0.6
+| Provider class | Examples | Weight factor |
+| --- | --- | --- |
+| Independent crawler index | `brave`, `mojeek`, `tavily` | full weight |
+| Aggregator / reseller | `searxng`, `open_web_search`, `parallel` | × 0.7 |
+| Opt-in HTML scraper | `duckduckgo`, `startpage` | × 0.6 |
 
-Final ordering is score, then corroboration, then best rank, then canonical URL — fully
-deterministic. A per-domain cap keeps one host from filling the result set; the
-backfill pass that tops the list back up is subject to the same cap.
+Final ordering is fully deterministic: score, then corroboration, then best rank, then
+canonical URL. That determinism is what makes fusion testable.
 
-See the tracker for the outstanding same-index double-counting limitation.
+### Deduplication
 
-## Reliability
+`URLCanonicalizer` produces the deduplication key: hostname lower-cased, fragment
+dropped, credentials stripped, default ports removed, tracking parameters
+(`utm_*`, `gclid`, `fbclid`, `mc_cid`, …) removed, trailing slash normalized and
+percent-encoding case-folded. Query parameters that identify a resource are preserved —
+the canonicalizer never sorts or deletes arbitrary parameters.
 
-| Concern | Mechanism |
+### Diversity
+
+A per-domain cap stops one host from filling the result set. The backfill pass that
+tops the list back up is subject to the same cap, so the cap cannot be defeated.
+
+> **Known limitation.** Aggregators are discounted, but provenance is not merged. A URL
+> returned by both Brave and a SearXNG instance that queried Brave still receives a
+> reduced second vote rather than collapsing to one independent signal. See the
+> [Project Tracker](Project-Tracker).
+
+---
+
+## Concurrency model
+
+Swift 6 strict concurrency throughout, with no `@preconcurrency` escape hatches in the
+core.
+
+| State | Isolation |
 | --- | --- |
-| Slow provider | One shared deadline per mode; answered providers keep their results |
-| Failing provider | 3 consecutive *transient* failures opens the breaker for 30 s, then one probe |
-| Bad credentials | Recorded but never trips the breaker — waiting cannot fix a key |
-| Throttling | Token bucket per provider; scrapers throttled hardest |
-| Transient errors | Retry only idempotent requests, only `408/425/429/500/502/503/504`, jittered, `Retry-After` honoured and bounded |
-| Repeated queries | In-memory cache keyed on query + filters + mode + provider set |
+| Orchestrator, health, breakers, limiters, cache, fetcher | `actor` |
+| Requests, responses, results, failures | `Sendable` value types |
+| `URLSession`-backed clients | immutable, `@unchecked Sendable` |
 
-A request fails only when no provider produces a usable result.
+HTTP clients are deliberately **not** actors. `URLSession` is internally thread-safe, so
+wrapping it in an actor would serialize concurrent provider calls and defeat the fan-out.
 
-## Concurrency
+Cancellation propagates: a cancelled tool call cancels its `URLSession` tasks, so an
+abandoned search does not keep sockets open.
 
-Swift 6 strict concurrency throughout. Mutable shared state lives in actors
-(`SearchOrchestrator`, `ProviderHealth`, `CircuitBreaker`, `RateLimiter`, `SearchCache`,
-`WebFetcher`). Provider DTOs and requests are `Sendable` value types. `URLSession`-
-backed clients are immutable and `@unchecked Sendable` because the session is
-internally thread-safe — deliberately not actors, so provider calls are not serialized.
+---
+
+## Extension points
+
+| To change… | Touch |
+| --- | --- |
+| Add or remove a provider | one file in `Providers/` plus `SearchPipelineFactory` |
+| Change scoring | `RankFusion.Configuration` |
+| Change timeouts or retry policy | `AppConfiguration` / `HTTPPolicy` |
+| Add a tool | `ToolSchemas`, `ToolHandlers`, `MCPServerFactory` |
+
+See **[Providers](Providers)** for the adapter contract.
+
+---
+
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)

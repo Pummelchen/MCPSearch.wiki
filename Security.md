@@ -1,55 +1,131 @@
-# Security
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · Security · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
 
-## `web_open` is an SSRF boundary
+---
 
-A model supplies the URL, so this tool is the only path from the server to the network
-on a caller's behalf. String matching alone is not a defence: `localtest.me`, `127.1`,
-`0x7f000001`, and a public hostname resolving to `10.0.0.5` all defeat naive checks.
+## Threat model
 
-Three layers, in order:
+`web_open` accepts a URL chosen by a language model and fetches it. That makes it the
+server's only path from untrusted input to the network, and therefore an SSRF boundary.
 
-1. **Lexical validation** — scheme allow-list (`http`, `https` only); credentials in the
-   URL rejected; blocked names (`localhost`, `*.internal`, `metadata.google.internal`,
-   `*.corp`, …); and strict IP-literal parsing that refuses obfuscated integer, hex and
-   dotted-shorthand forms.
-2. **Resolution validation** — the hostname is resolved and **every** returned address
-   is classified. A name with one public and one private answer is rejected.
-3. **Redirect validation** — automatic redirect following is disabled in `URLSession`
-   (the delegate returns `nil`), and each hop is re-validated before it is requested.
+| Threat | Example |
+| --- | --- |
+| Reaching internal services | `http://192.168.1.1/admin`, `http://wiki.corp/` |
+| Cloud credential theft | `http://169.254.169.254/latest/meta-data/` |
+| Local file disclosure | `file:///etc/passwd` |
+| Obfuscated encodings | `http://2130706433/`, `http://0x7f000001/`, `http://127.1/` |
+| DNS pointing at internal space | a public-looking name resolving to `10.0.0.5` |
+| Redirect-based bypass | a public URL redirecting to a metadata address |
+| Credential leakage into logs | API keys inside query strings |
 
-Refused: loopback, RFC 1918 private ranges, link-local, multicast, broadcast,
-carrier-grade NAT (100.64/10), reserved ranges, cloud metadata addresses
-(`169.254.169.254`, `100.100.100.200`, `fd00:ec2::254`), and IPv6 unique-local
-(`fc00::/7`).
+---
 
-Only `http` and `https` are ever considered. `file:`, `data:`, `javascript:`, `ftp:`
-and similar schemes are rejected before any network activity.
+## Three layers of defence
+
+String matching alone is insufficient: `localtest.me` resolves to loopback, and `127.1`,
+`0x7f000001` and `2130706433` are accepted by some resolvers. Validation therefore
+happens at three points.
+
+### 1. Lexical validation
+
+Before any network activity:
+
+- **Scheme allow-list.** Only `http` and `https`. `file:`, `data:`, `javascript:`,
+  `ftp:`, `gopher:`, `ws:` and everything else are rejected.
+- **Credentials rejected.** A URL containing `user:password@` is refused outright: it is
+  both an obfuscation vector and something the server must never forward.
+- **Blocked names.** `localhost`, `*.localhost`, `*.local`, `*.internal`, `*.intranet`,
+  `*.corp`, `*.lan`, `metadata`, `metadata.google.internal`, `instance-data` and
+  similar. A trailing dot is normalized first, so `localhost.` does not slip through.
+- **Strict IP-literal parsing.** Dotted-quad only. Shorthand and radix tricks
+  (`127.1`, `1.2.3`, `2130706433`, `0x7f000001`, `0177.0.0.1`) are rejected rather than
+  interpreted.
+- **Hostname shape.** Every label must be alphanumeric or hyphen and must not start or
+  end with a hyphen; the name needs at least two labels and an alphabetic top-level
+  domain. This rejects bare internal hostnames such as `http://intranet/`.
+
+### 2. Resolution validation
+
+The hostname is resolved and **every** returned address is classified. A name with one
+public and one private answer is rejected, because the connection could land on either.
+
+A resolution *failure* is deliberately not treated as a policy denial: it is allowed
+through so the caller sees a genuine network error rather than a misleading "blocked"
+message.
+
+### 3. Redirect validation
+
+Automatic redirect following is disabled in `URLSession` — the delegate returns `nil` —
+and every hop is re-validated before it is requested. A redirect chain cannot walk past
+the policy.
 
 A deliberate denial is never retried through the Jina Reader fallback, which would
-otherwise route around the policy.
+otherwise route around the policy entirely.
+
+---
+
+## What is refused
+
+| Category | Ranges |
+| --- | --- |
+| Loopback | `127.0.0.0/8`, `::1` |
+| Private | `10/8`, `172.16/12`, `192.168/16`, `fc00::/7` |
+| Link-local | `169.254/16`, `fe80::/10` |
+| Carrier-grade NAT | `100.64/10` |
+| Multicast | `224/4`, `ff00::/8` |
+| Broadcast | `255.255.255.255` |
+| Unspecified | `0.0.0.0`, `::` |
+| Reserved | `240/4`, `192.0.0/24`, `198.18/15`, `2001:db8::/32` |
+| Cloud metadata | `169.254.169.254`, `100.100.100.200`, `fd00:ec2::254` |
+
+---
 
 ## `SEARCH_ALLOW_PRIVATE_NETWORK`
 
-Setting this to `true` lifts both the name restrictions and the address restrictions,
-for a deliberately internal deployment. It does **not** lift the scheme allow-list.
-Enable it only if you intend models to reach internal hosts.
+Setting this to `true` lifts both the name restrictions and the address restrictions, so
+an internal wiki on a `.corp` name becomes reachable. It exists for deliberately
+internal deployments.
+
+It does **not** lift the scheme allow-list: `file:`, `data:` and similar remain refused.
+
+> Enable it only when you intend models to reach internal hosts. It turns `web_open`
+> from a public-web fetcher into a general-purpose network client.
+
+---
 
 ## Secrets
 
-- Credentials come from the environment or a config file, and are never written back.
-- Log lines carry counts, provider names, hashes and labels. Queries are logged as a
-  stable hash unless `SEARCH_LOG_QUERIES` is explicitly enabled.
-- `web_search_status` reports configuration state and never key material.
-- API keys travel in headers, except Mojeek where the API requires a query parameter;
-  that request is never logged with its URL.
+| Property | Implementation |
+| --- | --- |
+| Source | Environment variables or a config file |
+| Persistence | None — never written back to disk |
+| Logging | Never logged; queries appear as a stable hash by default |
+| Diagnostics | `web_search_status` reports configuration state, never key material |
+| Transport | Headers, except Mojeek, where the API requires a query parameter |
+
+Mojeek's key necessarily travels in the request URL. That request is never logged with
+its URL, and tests assert that no credential appears in logs or tool output.
+
+No credential belongs in the repository, and the committed tree is scanned for
+key-shaped strings during review.
+
+---
 
 ## Outbound behaviour
 
-The server identifies itself honestly as `SwiftWebSearchMCP/1.0`. It does not
-impersonate a browser to defeat bot controls. Scrapers are opt-in, hard rate limited,
-and disabled by default precisely because their targets defend against automation.
+- The server identifies itself honestly as `SwiftWebSearchMCP/1.0`.
+- It does not impersonate Chrome or Safari to defeat bot controls.
+- Scrapers are disabled by default, rate limited hard and down-weighted during fusion,
+  precisely because their targets defend against automation.
+- Each provider is contacted only as often as a request requires: provider limits are
+  treated as a ceiling, not a quota to consume.
 
-## Reporting
+---
+
+## Reporting a vulnerability
 
 This is a public repository with issues enabled. Report suspected vulnerabilities there
 rather than in a public pull request.
+
+---
+
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)

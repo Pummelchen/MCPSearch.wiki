@@ -1,6 +1,10 @@
 # Project Tracker
 
-Status of work on MCPSearch. Updated after each push.
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · Project Tracker
+
+---
+
+Status of work on MCPSearch. **Updated after every push.**
 
 **Last updated:** commit `26dc7ce` — "Remove a phantom resource bundle that broke
 clean checkouts". CI is green.

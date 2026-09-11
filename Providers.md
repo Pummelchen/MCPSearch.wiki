@@ -1,65 +1,189 @@
-# Providers
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · Providers · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
 
-Nine search adapters plus Jina for fetch/extraction. Every credential is optional.
+---
 
-| Provider | Kind | Credentials | Selectable | Notes |
+## The set
+
+Nine search adapters plus Jina for page extraction. Every credential is optional.
+
+| Provider | Kind | Credentials | Selectable | Fusion weight |
 | --- | --- | --- | --- | --- |
-| Tavily | AI-oriented index | `TAVILY_API_KEY` | yes | preferred first choice |
-| Brave Search | independent index | `BRAVE_SEARCH_API_KEY` | yes | broad web |
-| Mojeek | independent index | `MOJEEK_API_KEY` | yes | paid API, index diversity |
-| Exa | neural retrieval | `EXA_API_KEY` | yes | highlights for agents |
-| SearXNG | self-hosted metasearch | `SEARXNG_BASE_URL` | yes | best no-vendor path |
-| Open Web Search | aggregator | `OPEN_WEB_SEARCH_URL` | yes | unverified contract |
-| DuckDuckGo | HTML scraper | none | opt-in | `SEARCH_ENABLE_SCRAPERS` |
-| Startpage | HTML scraper | none | opt-in | usually unavailable |
-| Parallel Search MCP | upstream MCP service | none | opt-in | `SEARCH_ENABLE_PARALLEL` |
-| Jina | fetch/extraction | `JINA_API_KEY` | **no** | used by `web_open`, not search |
+| [Tavily](#tavily) | AI-oriented index | `TAVILY_API_KEY` | yes | 1.1 |
+| [Brave Search](#brave-search) | independent index | `BRAVE_SEARCH_API_KEY` | yes | 1.1 |
+| [Mojeek](#mojeek) | independent index | `MOJEEK_API_KEY` | yes | 1.0 |
+| [Exa](#exa) | neural retrieval | `EXA_API_KEY` | yes | 1.0 |
+| [SearXNG](#searxng) | self-hosted metasearch | `SEARXNG_BASE_URL` | yes | 0.9 |
+| [Open Web Search](#open-web-search) | aggregator | `OPEN_WEB_SEARCH_URL` | yes | 0.9 |
+| [DuckDuckGo](#duckduckgo) | HTML scraper | none | opt-in | 1.0 (× 0.6) |
+| [Startpage](#startpage) | HTML scraper | none | opt-in | 1.0 (× 0.6) |
+| [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | opt-in | 0.8 |
+| [Jina](#jina) | fetch / extraction | `JINA_API_KEY` | **no** | — |
 
-## Verification quirks that the code depends on
+Aggregators are additionally multiplied by 0.7 and scrapers by 0.6 during fusion. See
+**[Architecture](Architecture)**.
 
-These were confirmed against live endpoints and official documentation. Each one is a
-mistake that looks correct if you assume the obvious API shape.
+---
 
-- **Mojeek authenticates with an `api_key` *query parameter*.** The
-  `X-Mojeek-Api-Key` header is silently ignored. An invalid key returns **HTTP 200**
-  with an error string inside `response.status`, so HTTP status alone is not enough.
-  `fmt` defaults to `xml`, so `fmt=json` must always be sent.
-- **Brave signals an invalid token with `422` plus `error.code:
-  SUBSCRIPTION_TOKEN_INVALID`**, not `401`. A bare `422` means bad parameters. `count`
-  caps at 20 and `offset` is measured in *pages of `count`*, not results.
-- **Exa answers a missing key with `402`** and an invalid one with `401`. The current
-  schema has **no `score`** field, and all content controls live inside `contents` —
-  the legacy top-level `text`/`highlights` keys are gone.
-- **Tavily has no `days` parameter.** Unknown fields are rejected, so recency must use
-  `time_range` (and `include_published_date` to make the filter verifiable).
-- **SearXNG returns `403` when JSON is disabled.** The shipped `settings.yml` enables
-  only `html`. This is a configuration problem, so it is classified as
-  non-transient and does not trip the circuit breaker. `publishedDate` is nullable and
-  `unresponsive_engines` is a list of `[engine, reason]` pairs.
-- **DuckDuckGo serves its bot challenge as HTTP 202** with an `anomaly-modal`, not 403,
-  and result links are wrapped in `//duckduckgo.com/l/?uddg=<percent-encoded>`.
-- **Startpage requires solving an Anubis proof-of-work challenge**, so a plain HTTP
-  client cannot retrieve results. It is expected to report itself unavailable.
+## Which should I use?
 
-## Fusion weighting
+| Goal | Choose |
+| --- | --- |
+| Fastest useful start | Tavily |
+| Broad web coverage | Brave Search |
+| Index diversity | Mojeek |
+| Semantic / research retrieval | Exa |
+| No vendor account at all | self-hosted SearXNG |
+| Broad coverage in one call | Open Web Search, or `mode=thorough` |
 
-Aggregators are discounted once (× 0.7) because they usually resell another engine's
-index. Scrapers are discounted (× 0.6) because their markup is not a contract. See
-[Architecture](Architecture) for the formula.
+The default `provider=auto` order is Tavily, Brave, Mojeek, Exa, SearXNG, Open Web
+Search, DuckDuckGo, Startpage, Parallel — configurable via `SEARCH_PROVIDER_ORDER`.
+Selection prefers independent indexes, then other direct providers, then aggregators,
+then opt-in scrapers.
+
+---
+
+## Tavily
+
+AI-oriented search with an optional synthesised answer.
+
+- Preference: **first choice** when configured.
+- Cost control: `search_depth=basic` (1 credit) by default. `advanced` (2 credits) is
+  used **only** in `thorough` mode.
+- `recency` maps to `time_range`, and `include_published_date` is requested alongside so
+  the filter is verifiable.
+- Tavily has **no `days` parameter**; unknown fields are rejected, so it is never sent.
+- The answer field is surfaced in `warnings` with attribution.
+
+## Brave Search
+
+Broad web search against Brave's own crawler index, treated as a major independent
+source.
+
+- `count` is capped at 20 and rounded up, because Brave bills per request and a smaller
+  page is not cheaper.
+- Up to three snippets are combined only when they add information.
+- `text_decorations=false` so no highlight markup leaks into model context.
+- **An invalid token is reported as `422` with `error.code:
+  SUBSCRIPTION_TOKEN_INVALID`**, not `401`. A bare `422` means bad parameters. The
+  adapter distinguishes the two by inspecting the error code.
+- `freshness` maps `day`/`week`/`month`/`year` to `pd`/`pw`/`pm`/`py`.
+
+## Mojeek
+
+An independent crawler index, valuable for diversity rather than cost — its API is a
+paid product with a limited trial, not a durable free quota.
+
+- **Authentication is an `api_key` query parameter.** The `X-Mojeek-Api-Key` header is
+  silently ignored and yields `403`.
+- **An invalid key returns HTTP 200** with an error string in `response.status`, so the
+  envelope is inspected rather than trusting the status code.
+- `fmt` defaults to `xml`, so `fmt=json` is always sent.
+- The snippet field is `desc`. Domain filters use `fi`/`fe`; recency uses `since` (with
+  the week window expressed as a date, since `week` is not a valid value).
+
+## Exa
+
+Neural/semantic retrieval with agent-oriented highlights, which are materially more
+token-efficient than full page text.
+
+- `type=auto` normally; `deep` only in `thorough` mode.
+- All content controls live inside `contents`; the legacy top-level `text`,
+  `highlights` and `summary` keys are no longer part of the schema.
+- Highlights are requested by default and used as the snippet.
+- A **missing** key returns `402`; an invalid one returns `401`. Both are configuration
+  problems, so neither trips the circuit breaker.
+- The current schema exposes no comparable relevance score, so only rank is carried.
+
+## SearXNG
+
+Self-hosted metasearch — the best route when the requirement is no vendor account and no
+API key.
+
+- No public-instance list is shipped; that would be an operational liability. The
+  operator supplies their own base URL.
+- **JSON output must be enabled.** The shipped `settings.yml` enables only `html`, so
+  `format=json` returns **403** until the operator adds `json` to `search.formats`.
+  This is classified as a configuration problem, so it does not trip a breaker.
+- `unresponsive_engines` is surfaced as warnings, which explains thin result sets.
+- Reported upstream engines feed the provenance metadata used by fusion.
+
+## Open Web Search
+
+An **aggregator**, not an index, and therefore discounted during fusion.
+
+> **Contract unverified.** No authoritative published specification could be found for a
+> service of this name. The adapter is written defensively: the endpoint is
+> operator-supplied via `OPEN_WEB_SEARCH_URL`, several common key spellings are
+> accepted, and an unrecognizable body fails cleanly rather than producing malformed
+> results. It is active only when the URL is set.
+
+## DuckDuckGo
+
+A best-effort adapter over an undocumented public interface. **Disabled by default.**
+
+- Enable with `SEARCH_ENABLE_SCRAPERS=true`.
+- **A bot challenge is served as HTTP 202** with an `anomaly-modal`, not `403`.
+- Result links are wrapped in `//duckduckgo.com/l/?uddg=<percent-encoded>` and are
+  unwrapped before use, so a model never receives a redirect wrapper.
+- Parsing is selector-first with a structural fallback, and fails cleanly when the
+  markup changes.
+
+## Startpage
+
+A separate provider id over a Google-derived interface, kept because it draws on a
+different index. **Disabled by default.**
+
+- Its source family is recorded as `google`, so it is never counted as independent
+  evidence alongside another Google-derived source.
+- **It serves an Anubis proof-of-work challenge**, so a plain HTTP client cannot
+  retrieve results and it will normally report itself unavailable. This is a property of
+  the site, not a defect.
+- Result markup could not be verified, so parsing is a best-effort structural heuristic.
+
+## Parallel Search MCP
+
+An optional upstream MCP service. Using it makes this process both an MCP server and an
+MCP client.
+
+- Disabled by default; enable with `SEARCH_ENABLE_PARALLEL=true`.
+- Default endpoint `https://search.parallel.ai/mcp`, anonymous access.
+- Speaks JSON-RPC over Streamable HTTP directly, and completes the
+  `initialize` / `notifications/initialized` handshake with an `Mcp-Session-Id`.
+- Discovered tool is `web_search`, which requires `objective` and `search_queries`.
+- Treated as an aggregator, so its vote never counts as independent evidence.
+
+## Jina
+
+Not a search provider: it powers the `web_open` extraction fallback when native
+extraction yields too little text. `JINA_API_KEY` is optional and only raises the rate
+limit.
+
+## Legacy APIs deliberately not supported
+
+| API | Reason |
+| --- | --- |
+| Google Custom Search JSON | Closed to new customers; scheduled to retire 2027-01-01 |
+| Bing Search | Retired 2025-08-11 |
+
+---
 
 ## Adding a provider
 
 1. Implement `SearchProvider` in `Sources/WebSearchCore/Providers/`: `id`,
-   `capabilities`, `isConfigured`, `fusionWeight`, `search`.
-2. Build requests through the shared `HTTPClient` and validate the response through
+   `capabilities`, `isConfigured`, `fusionWeight` and `search`.
+2. Build requests through the shared `HTTPClient`, and validate responses through
    `HTTPStatusMapper` so error classification stays consistent.
-3. Normalize every result through `ResultNormalizer.make` — it enforces URL validity,
+3. Normalize every result through `ResultNormalizer.make`, which enforces URL validity,
    domain filters and intra-provider deduplication.
-4. Register it in `SearchPipelineFactory` with an appropriate `RateLimiter.Policy`.
+4. Register it in `SearchPipelineFactory` with a suitable `RateLimiter.Policy`.
 5. Add contract tests: happy path, malformed body, `429`, auth failure, `5xx`,
    cancellation, and no credential leakage.
 
 ## Research notes
 
-`docs/provider-api-notes.md` in the repository records the API research, with every
-uncertain point explicitly marked `UNVERIFIED`.
+`docs/provider-api-notes.md` in the repository records the API research behind these
+adapters, with every uncertain point explicitly marked `UNVERIFIED`.
+
+---
+
+[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
