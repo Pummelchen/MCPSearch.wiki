@@ -7,8 +7,9 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** commit `b2a6b82` — all build warnings cleared. Suite at **256 tests**,
-clean build warning-free.
+**Last updated:** commit `b2a6b82`. Suite at **256 tests**, clean build warning-free.
+Last investigation: whether node-specific public IPv6 could restore the engines blocked by
+IP.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. [Observations](#observations) are measurements and
@@ -128,17 +129,51 @@ a reboot the Mac's instance stays down until Docker is started by hand.
 
 **Action:** register the daemon for login on this machine too, or note it as expected.
 
-### ISSUE-9 — The node cluster shares one egress IP
+### ISSUE-9 — The cluster cannot supply independent public IPs, so blocked engines stay blocked
 
-**Severity:** informational (architectural) · **Area:** self-hosting
+**Severity:** informational (architectural, not fixable locally) · **Area:** self-hosting
 
-All four nodes sit behind one NAT and share `182.253.9.73`; this Mac exits via
-`91.99.176.243`. The cluster was provisioned hoping separate instances would give
-independent IPs and recover engines blocked per-address. They do not: DuckDuckGo fails
-from **both** egress points — CAPTCHA from the German exit, connection error from the
-Indonesian one. Four instances behind one address are redundancy, not diversity.
+Measured, after an earlier write-up of this item conflated two different kinds of
+address.
 
-**Action:** none for now. Revisit only if a genuinely different egress becomes available.
+**Tailscale gives each machine its own IPv4, IPv6 and MagicDNS name** — that part is
+true and is why the instances are reachable:
+
+| Machine | Tailscale v4 (private) | Tailscale v6 (private) | MagicDNS |
+| --- | --- | --- | --- |
+| this Mac | 100.101.16.45 | fd7a:115c:a1e0::8932:102d | macbook-ab.tail1c3b90.ts.net |
+| node1 | 100.66.125.48 | fd7a:115c:a1e0::2701:7d4b | node1.tail1c3b90.ts.net |
+| node2 | 100.97.158.87 | fd7a:115c:a1e0::e301:9e91 | node2.tail1c3b90.ts.net |
+| node3 | 100.114.69.128 | fd7a:115c:a1e0::7f01:45af | node3.tail1c3b90.ts.net |
+| node4 | 100.80.144.76 | fd7a:115c:a1e0::8a01:9096 | node4.tail1c3b90.ts.net |
+
+Those are **overlay** addresses: routable inside the tailnet, not on the public internet.
+What a search engine sees is the egress, which is a different thing:
+
+| Machine | Public egress v4 | Public egress v6 |
+| --- | --- | --- |
+| this Mac | 91.99.176.243 (via the German exit node) | 2a01:4f8:c17:ecab::1 |
+| node1–4 | **182.253.9.73 (all four)** | 2404:8000:1060:3a62:… (distinct per node) |
+
+The nodes do have **distinct public IPv6**, and IPv6 egress works from them (verified:
+301/302/200 against Cloudflare, Google DNS and `api64.ipify.org`). That looked like a free
+route to per-node independence. **It is not, because DuckDuckGo publishes no AAAA record
+at all** — `html.duckduckgo.com` is a CNAME to `duckduckgo.com`, which has only
+`A 40.114.177.156`. Every node therefore reaches it over IPv4 from the same
+`182.253.9.73`. The distinct IPv6 is real but useless for this engine.
+
+Two further confirmations from the same probe: the ISP's resolver answers AAAA queries
+with an RPZ placeholder (`rpz.biznet.`), i.e. DNS-level policy; and DuckDuckGo fails over
+IPv4 from this Mac with a CAPTCHA and from the nodes with an SSL error, so the block is
+reputation-based rather than a protocol problem.
+
+**Action:** none available locally. Options, with their real costs: put one node on a
+different network (a phone hotspot is free and is the decisive experiment); use multiple
+paid Tailscale exit nodes; or run a residential proxy pool. Each gives a different IPv4.
+A mobile-hotspot test would settle whether IP reputation is the cause at all.
+
+> Note: `deploy/provision-node.sh` and the monitor use these Tailscale addresses as
+> reachability, not as egress. The distinction above does not change that.
 
 ### ISSUE-10 — node5 is unprovisioned
 
@@ -199,6 +234,14 @@ Measured behaviour worth keeping. None of it is a defect.
 | DuckDuckGo | Good results when it works, but throttles to about one query per 10s; a bot challenge arrives as **HTTP 202**, not 403. |
 | Startpage | Blocked by an Anubis proof-of-work challenge. Effectively unusable through plain HTTP. |
 | SearXNG (self-hosted) | Aggregates Google CSE and Brave. Served **25/25** queries alongside Tavily with 0 failures — a strictly better no-key fallback than Parallel, though slower. |
+
+### Address types (easy to conflate)
+
+Tailscale assigns every device a **private overlay** IPv4/v6 plus a MagicDNS name. It does
+not change the **public egress**, which is whatever NAT or exit node the traffic leaves
+through. Both matter, for different things: the overlay is how the instances are reached,
+the egress is what an engine sees and blocks on. Four machines on one router share one
+public IPv4 no matter how many overlay addresses they hold.
 
 ### Engine availability from this network
 
