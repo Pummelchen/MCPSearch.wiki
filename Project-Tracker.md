@@ -6,7 +6,8 @@
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** commit `eebab38` — "Add an opt-in Streamable HTTP transport".
+**Last updated:** after a live provider comparison of the query "why unix failed the
+top 500 list", which exposed a fusion defect.
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -99,9 +100,34 @@ encoded as executable tests.
   `function` only, and MCP appears once as a non-normative example. The wiki records this
   so it is not re-investigated.
 
+### Fusion ordering fix (found by live comparison)
+
+- ✅ **Found a defect that unit tests could not.** Comparing providers live, a balanced
+  search fused Tavily with Parallel and returned **100% Tavily** — six results, none
+  relevant to the query — while Parallel alone had ranked better. The cause is
+  arithmetic: the score is `weight / (k + rank)`, so once a weight ratio exceeds the
+  reachable rank ratio `(k + maxRank) / (k + 1)` (about 1.07 for five results at
+  `k = 60`), one provider's *entire* list outranks another's. The old weights spanned
+  1.1 to 0.8, a ratio of 1.375, so Tavily's sixth result beat Parallel's first by 1.82×.
+- ✅ **Fixed** by collapsing every registry weight to 1.0 and restricting the aggregator
+  discount to the case it was meant for: reselling an index that another provider in the
+  same run already owns, detected from the reported upstream engines. Quality is carried
+  by corroboration and the per-domain cap, which cannot override rank.
+- ✅ **Verified live.** The same query now interleaves both providers and returns
+  on-topic results throughout, including the Network World piece on commercial Unix and
+  the Linux/Top500 domination articles that Tavily alone had missed.
+- ✅ Also fixed: a single explicitly requested provider that failed reported the generic
+  "All eligible search providers failed" instead of the actual reason, so
+  `provider=startpage` gave no clue that Startpage was unavailable. The error now carries
+  per-provider reasons.
+
 ## Open — code
 
-- 🔧 **Per-result upstream-engine attribution.** Aggregators are discounted, but a URL
+- 🔧 **Per-result upstream-engine attribution.** The duplication discount relies on the
+  upstream engines an aggregator *reports for the whole response*, which is coarser than
+  per-result attribution. A server that reported its engines per result would let the
+  discount be exact.
+- 🔧 **Per-result upstream-engine attribution (original note).** Aggregators are discounted, but a URL
   returned by both Brave and a SearXNG instance that queried Brave still gets a
   (reduced) second vote instead of collapsing to one independent signal. SearXNG
   already exposes a per-result `engine`, which is currently discarded.

@@ -8,19 +8,21 @@ Nine search adapters plus Jina for page extraction. Every credential is optional
 
 | Provider | Kind | Credentials | Selectable | Fusion weight |
 | --- | --- | --- | --- | --- |
-| [Tavily](#tavily) | AI-oriented index | `TAVILY_API_KEY` | yes | 1.1 |
-| [Brave Search](#brave-search) | independent index | `BRAVE_SEARCH_API_KEY` | yes | 1.1 |
+| [Tavily](#tavily) | AI-oriented index | `TAVILY_API_KEY` | yes | 1.0 |
+| [Brave Search](#brave-search) | independent index | `BRAVE_SEARCH_API_KEY` | yes | 1.0 |
 | [Mojeek](#mojeek) | independent index | `MOJEEK_API_KEY` | yes | 1.0 |
 | [Exa](#exa) | neural retrieval | `EXA_API_KEY` | yes | 1.0 |
-| [SearXNG](#searxng) | self-hosted metasearch | `SEARXNG_BASE_URL` | yes | 0.9 |
-| [Open Web Search](#open-web-search) | aggregator | `OPEN_WEB_SEARCH_URL` | yes | 0.9 |
-| [DuckDuckGo](#duckduckgo) | HTML scraper | none | opt-in | 1.0 (× 0.6) |
-| [Startpage](#startpage) | HTML scraper | none | opt-in | 1.0 (× 0.6) |
-| [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | opt-in | 0.8 |
+| [SearXNG](#searxng) | self-hosted metasearch | `SEARXNG_BASE_URL` | yes | 1.0 |
+| [Open Web Search](#open-web-search) | aggregator | `OPEN_WEB_SEARCH_URL` | yes | 1.0 |
+| [DuckDuckGo](#duckduckgo) | HTML scraper | none | opt-in | 1.0 |
+| [Startpage](#startpage) | HTML scraper | none | opt-in | 1.0 |
+| [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | opt-in | 1.0 |
 | [Jina](#jina) | fetch / extraction | `JINA_API_KEY` | **no** | — |
 
-Aggregators are additionally multiplied by 0.7 and scrapers by 0.6 during fusion. See
-**[Architecture](Architecture)**.
+All providers contribute to rank fusion with weight 1.0. An aggregator is discounted
+only when it resells an index another provider in the same run already owns — see
+**[Architecture](Architecture)** for why a blanket provider weighting would break rank
+ordering.
 
 ---
 

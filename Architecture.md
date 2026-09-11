@@ -74,11 +74,25 @@ Provider relevance scores are not comparable across vendors, so fusion is rank-b
 score(result) = Σ  (providerWeight × familyWeight) / (k + rank)        k = 60
 ```
 
-| Provider class | Examples | Weight factor |
-| --- | --- | --- |
-| Independent crawler index | `brave`, `mojeek`, `tavily` | full weight |
-| Aggregator / reseller | `searxng`, `open_web_search`, `parallel` | × 0.7 |
-| Opt-in HTML scraper | `duckduckgo`, `startpage` | × 0.6 |
+Every provider contributes with weight **1.0**, and an aggregator is discounted
+(× 0.7) *only* when it demonstrably resells an index that another provider in the same
+run already owns. That is detected from the upstream engines the adapter reports: a
+SearXNG instance that internally queried Brave is discounted when Brave was also
+queried directly, while one covering engines nobody else covers is not.
+
+> **Why there is no blanket provider weighting.** The score is `weight / (k + rank)`, so
+> once a weight ratio exceeds the reachable rank ratio `(k + maxRank) / (k + 1)` — about
+> 1.07 for five results at `k = 60` — one provider's *entire* result list outranks
+> another's regardless of relevance, and fusion degenerates into provider preference.
+> This was measured live: with the previous per-provider weights (1.1 vs 0.8, a 1.375
+> ratio) Tavily's sixth result outranked Parallel's first by 1.82×, and the fused output
+> was 100% Tavily even though Parallel ranked better on the query. Collapsing the
+> registry weights to 1.0 made the same query interleave both providers and return
+> on-topic results throughout.
+
+Provider quality is instead expressed through signals that cannot override rank:
+**corroboration** (a URL reported by two providers outranks a single vote) and the
+per-domain diversity cap.
 
 Final ordering is fully deterministic: score, then corroboration, then best rank, then
 canonical URL. That determinism is what makes fusion testable.
