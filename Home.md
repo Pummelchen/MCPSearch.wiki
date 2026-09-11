@@ -25,6 +25,7 @@ clients reliable public-web search and page fetching over stdio.
 | --- | --- |
 | **[Installation](Installation)** | Requirements, building, wiring into an MCP client |
 | **[Compatibility](Compatibility)** | OpenAI, Anthropic, Open Responses, and the schema rules they impose |
+| **[Self-Hosting](Self-Hosting)** | The SearXNG cluster: deployment, measured behaviour, and its limits |
 | **[Tools Reference](Tools-Reference)** | Every tool, argument, response field and error |
 | **[Architecture](Architecture)** | Layering, request lifecycle, rank fusion |
 | **[Providers](Providers)** | The adapters and the API quirks they depend on |
