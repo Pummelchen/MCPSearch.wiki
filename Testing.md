@@ -52,8 +52,23 @@ gaps.
 cooldown and expiry tests advance a `TestClock` instead of sleeping. Timeout tests use
 short budgets rather than real waits.
 
+## CI
+
+`.github/workflows/ci.yml` runs on `macos-26` (Xcode 26.x, Swift 6.3) for every push and
+pull request to `main`:
+
+1. `swift build --build-tests`
+2. `swift test`
+3. `swift build -c release`
+4. `python3 scripts/mcp_smoke.py` — an end-to-end handshake against the release binary
+5. `swift test` **again with provider credentials present**, which proves the
+   hermeticity claim instead of assuming it
+
+The toolchain version is asserted before anything else, because a
+`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift.
+
 ## Not covered here
 
-Live provider behaviour is non-deterministic and free tiers are metered, so
-live smoke tests belong in a scheduled job rather than the unit suite. Adding that CI
-job is open work on the tracker.
+Live provider behaviour is non-deterministic and free tiers are metered, so live smoke
+tests belong in a scheduled job rather than the unit suite. That is open work on the
+tracker.

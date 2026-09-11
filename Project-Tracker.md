@@ -2,8 +2,8 @@
 
 Status of work on MCPSearch. Updated after each push.
 
-**Last updated:** commit `15eeac5` — "Fix error misattribution, silent provider
-fallback and double discount".
+**Last updated:** commit `26dc7ce` — "Remove a phantom resource bundle that broke
+clean checkouts". CI is green.
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -62,18 +62,41 @@ Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
   `URL(string: "https://api.tavily.com/search")!`). Safe in practice, but they are the
   only remaining force unwraps in production code.
 
+### CI (commit `26dc7ce`)
+
+- ✅ GitHub Actions `CI` workflow on `macos-26` (Xcode 26.x, Swift 6.3): debug build,
+  `swift test`, release build, stdio smoke test, then `swift test` again with provider
+  credentials deliberately present to prove hermeticity.
+- ✅ `scripts/mcp_smoke.py` — dependency-free client that drives the built binary
+  through a real handshake and asserts every stdout line is valid JSON-RPC.
+- ✅ Toolchain asserted up front, so an image change fails with a clear message.
+- ✅ CodeQL is also enabled on the repository by GitHub's default setup.
+
+CI found three defects that local builds had hidden:
+
+1. `macos-14` ships Swift 5.10 and cannot parse a `swift-tools-version: 6.3` manifest.
+2. `Package.swift` declared `.copy("Fixtures")` for a directory that git does not
+   track, so a clean checkout failed to build while local builds passed.
+3. A trailing `defer` warning that only a clean build surfaced.
+
 ## Open — process
 
-- 🔧 **CI.** No GitHub Actions workflow exists. Add build + test on push and pull
-  request, running with a scrubbed environment.
 - 🔧 **Scheduled provider smoke test.** Free tiers are not deterministic, so live
   provider checks belong in a scheduled job, not on every pull request.
-- 🔧 **First tagged release** once CI is green.
+- 🔧 **First tagged release**, now that CI is green.
 
 ---
 
 ## Known limitations
 
+- ⚠️ **A client that closes stdin before reading its replies can lose a response.**
+  The MCP SDK dispatches each request to a detached task and marks the transport
+  disconnected as soon as stdin reaches EOF, so a reply already in flight cannot be
+  written. Compliant clients keep stdin open until they have read every response, which
+  is what the stdio transport contract requires, and the shipped smoke test does this.
+  Fixing it properly means owning the stdio transport instead of using the SDK's, which
+  is not justified for non-compliant clients. Recorded here rather than papered over
+  with a sleep.
 - ⚠️ **`web_open` does not execute JavaScript.** JS-heavy pages depend on the Jina
   Reader fallback.
 - ⚠️ **Startpage cannot work through a plain HTTP client.** It serves an Anubis

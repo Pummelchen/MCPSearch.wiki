@@ -61,6 +61,13 @@ that returned a given result. Aggregators are discounted during fusion but their
 provenance is not merged — see the known limitation on the
 [Project Tracker](Project-Tracker).
 
+**A one-shot script gets no reply, but the server works interactively.**
+The script is almost certainly closing stdin immediately after writing. The MCP SDK
+dispatches each request to a detached task and treats stdin EOF as a disconnect, so a
+reply still in flight cannot be written. Keep stdin open until every response has been
+read — see `scripts/mcp_smoke.py` for a client that does this correctly. This is a
+client-side requirement of the stdio transport, not a server defect.
+
 **Logs are polluting the MCP stream.**
 They cannot: all diagnostics are written to stderr and stdout is protocol-only, which
 is asserted by an end-to-end test. If a client shows garbage, check that the binary
