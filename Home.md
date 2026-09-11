@@ -35,7 +35,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | Done, open work, known limitations |
+| **[Project Tracker](Project-Tracker)** | 13 open issues, observations, decisions, known limitations |
 
 ---
 

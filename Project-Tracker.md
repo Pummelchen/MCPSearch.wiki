@@ -4,285 +4,304 @@
 
 ---
 
-Status of work on MCPSearch. **Updated after every push.**
+Working record for MCPSearch: what is open, what was observed, and why decisions were
+made. Updated after each push.
 
-**Last updated:** after adding a self-hosted SearXNG deployment as a no-key provider.
-Suite at 216 tests.
+**Last updated:** commit `fbe27f9` — monitor refresh-key fix and probe cost guard.
+Suite at **256 tests**.
 
-Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
-
----
-
-## Done
-
-### Foundation
-- ✅ Swift 6.3.3 package, strict concurrency (language mode 6), zero build warnings.
-- ✅ MCP stdio server on SDK 0.12.1 with `web_search`, `web_open`, `web_search_status`.
-- ✅ `SearchProvider` abstraction; MCP layer knows nothing about any vendor.
-- ✅ Weighted Reciprocal Rank Fusion with per-domain diversity capping.
-- ✅ Deterministic URL canonicalization used as the dedup key.
-- ✅ Circuit breakers, token-bucket rate limiting, retry with jitter, response caching.
-- ✅ Three-layer SSRF defence for `web_open` (lexical, resolution, per-hop redirect).
-- ✅ Nine search adapters plus Jina, each verified against live provider documentation.
-
-### Repository hygiene (commit `ae65097`)
-- ✅ Reconciliation with the GitHub repository: MIT `LICENSE` preserved, README
-  retitled to match the repo, branch renamed to `main`, pushed.
-- ✅ No token stored in `.git/config`; pushes authenticate through the keychain.
-
-### Correctness fixes from the documentation audit (commit `15eeac5`)
-- ✅ `web_open` no longer blames a search provider for fetch failures
-  (`SearchError.fetchFailed`).
-- ✅ `WebFetcher` no longer discards the real fetch error.
-- ✅ Startpage parse failures no longer reported as DuckDuckGo.
-- ✅ `provider=<x>` no longer silently degrades to auto-selection.
-- ✅ Removed a double-applied aggregator discount that squared it to 0.49.
-- ✅ Removed four `try!` sites from the server.
-- ✅ End-to-end tests made hermetic (they inherited ambient API keys).
-- ✅ Provider enum pinned against `ProviderID` so it cannot drift.
+**How to read this page.** [Open issues](#open-issues) are things to fix, each with
+evidence and a proposed action. [Observations](#observations) are measurements and
+findings that are *not* defects but would otherwise have to be rediscovered.
+[Decisions](#decisions) record choices that are easy to reverse by accident.
+[Recently resolved](#recently-resolved) is the audit trail.
 
 ---
 
-### Documentation (commit `6974d65`)
+## Status at a glance
 
-- ✅ Repository README slimmed from 296 to 105 lines: what the project is, why it is
-  worth using, quick start, tool and provider tables, CI badge, and a linked index of
-  wiki pages. Reference detail moved here rather than being duplicated.
-- ✅ Wiki expanded to eleven navigable pages with a consistent navigation strip and
-  verified internal links: Home, Installation, Tools Reference, Architecture, Providers,
-  Configuration, Reliability, Security, Testing, Troubleshooting and this tracker.
-- ✅ The two missing reference pages were written: **Installation** (requirements,
-  building, client configuration, verification) and **Tools Reference** (every argument,
-  response field, mode, error category and example call).
-- ✅ **Reliability** was added as its own page, documenting the timeouts, retries,
-  circuit breakers, rate limits and cache that enforce the "one vendor outage never
-  fails a search" rule, including the failover matrix.
-
-### Live verification against a real provider (commit `34e01bb`)
-
-- ✅ Verified the Tavily adapter against the live API with a free-tier key: search,
-  normalization, recency filtering, advanced depth, orchestration, caching and status
-  all behave as designed. A basic search costs 1 credit, advanced 2.
-- ✅ **Fixed a real bug the stub tests could not catch.** `published_date` always
-  decoded to nil: the DTO maps multi-word fields with explicit `CodingKeys`, but the
-  adapter decoded with `.convertFromSnakeCase`, which rewrites the key to
-  `publishedDate` *before* those mappings are consulted. Every stub fixture had omitted
-  the field, and the RFC 1123 date test passed vacuously against a nil date.
-- ✅ Added `LiveProviderTests`, opt-in and self-skipping, written to be frugal with a
-  metered tier, plus a stub-based regression test for the decoder bug.
-- ✅ `.gitignore` now excludes `config.env` and `*.env` while keeping `example.env`
-  tracked, so a live key cannot be committed by accident.
-
-### Client compatibility (commits `c7dca46`, `eebab38`)
-
-Verified against official OpenAI, Anthropic and Open Responses documentation, then
-encoded as executable tests.
-
-- ✅ **Streamable HTTP transport** added behind `--transport http`, so the remote MCP
-  connectors used by OpenAI's Responses API and Anthropic's Messages API can reach the
-  server. stdio remains the default. Uses the SDK's stateful transport (the stateless one
-  cannot complete a handshake) with a small swift-nio HTTP server in front; swift-nio was
-  already a transitive dependency, so no new download.
-- ✅ **Schema hardening.** Removed `format: "uri"` and every `default` keyword, both of
-  which strict consumers reject; expressed optional arguments as nullable types and
-  listed every property in `required`, which is what strict mode demands. Two of these
-  were the opposite of the initial assumption: `additionalProperties: false` is
-  *required* (not risky) and nullable unions are officially supported.
-- ✅ **Output schemas made truthful.** All three previously lacked
-  `additionalProperties: false` and declared fewer required fields than properties, so
-  none would have survived strict validation. Every declared property is now always
-  emitted, with explicit nulls for absent values.
-- ✅ **Removed duplicated page text**, which had pushed a `web_open` result to ~25 000
-  characters. It now travels once; a live fetch dropped from 24 811 to 12 534 characters.
-- ✅ **`SchemaCompatibilityTests`** lock all of this in, and `TransportConfigurationTests`
-  cover CLI parsing.
-- ✅ **Open Responses** requires no server changes: its published tool types are
-  `function` only, and MCP appears once as a non-normative example. The wiki records this
-  so it is not re-investigated.
-
-### Fusion ordering fix (found by live comparison)
-
-- ✅ **Found a defect that unit tests could not.** Comparing providers live, a balanced
-  search fused Tavily with Parallel and returned **100% Tavily** — six results, none
-  relevant to the query — while Parallel alone had ranked better. The cause is
-  arithmetic: the score is `weight / (k + rank)`, so once a weight ratio exceeds the
-  reachable rank ratio `(k + maxRank) / (k + 1)` (about 1.07 for five results at
-  `k = 60`), one provider's *entire* list outranks another's. The old weights spanned
-  1.1 to 0.8, a ratio of 1.375, so Tavily's sixth result beat Parallel's first by 1.82×.
-- ✅ **Fixed** by collapsing every registry weight to 1.0 and restricting the aggregator
-  discount to the case it was meant for: reselling an index that another provider in the
-  same run already owns, detected from the reported upstream engines. Quality is carried
-  by corroboration and the per-domain cap, which cannot override rank.
-- ✅ **Verified live.** The same query now interleaves both providers and returns
-  on-topic results throughout, including the Network World piece on commercial Unix and
-  the Linux/Top500 domination articles that Tavily alone had missed.
-- ✅ Also fixed: a single explicitly requested provider that failed reported the generic
-  "All eligible search providers failed" instead of the actual reason, so
-  `provider=startpage` gave no clue that Startpage was unavailable. The error now carries
-  per-provider reasons.
-
-### Self-hosted search (commit `e150388`)
-
-- ✅ **Local SearXNG running as a no-key provider.** `deploy/docker-compose.yml` plus a
-  `settings.yml` that enables `search.formats: [json]` — the one change the stock image
-  needs. Reads Google and Brave without any account.
-- ✅ **`scripts/searxng_health.py`** checks reachability, JSON enablement and per-engine
-  contribution. The last of those matters because SearXNG degrades silently: an engine
-  can be CAPTCHA-blocked while the instance still answers, so an index disappears
-  without any error.
-- ✅ **Measured: 25/25 queries, 0 failures, 4.1 s/query** alongside Tavily. The free
-  Parallel tier exhausts at exactly 20 calls, so a self-hosted instance is a strictly
-  better fallback.
-- ⚠️ **Honest limit:** engines rate limit our IP independently of the instance. Brave
-  returned "too many requests" and DuckDuckGo "CAPTCHA" under rapid querying, leaving
-  Google CSE carrying most results. Self-hosting removes the key, not the ceiling.
-
-## Open — code
-
-- 🔧 **Local rate limits are too conservative for a single-provider setup.** DuckDuckGo
-  is throttled to one query per ~10s and, with no other provider configured, that turns
-  into a hard error 41 times out of 50 rather than a slow answer. The limiter should
-  either back off *within* a search's time budget or the orchestrator should surface a
-  clear "throttled, retry in Ns" rather than an error per query.
-- 🔧 **A skip should not consume a fan-out slot.** When `balanced` picks two providers
-  and one is skipped by its breaker or limiter, the slot is wasted even though a third
-  provider was eligible and free. Refilling from the remaining candidates would make the
-  free providers usable as genuine fallbacks.
-
-- 🔧 **Per-result upstream-engine attribution.** The duplication discount relies on the
-  upstream engines an aggregator *reports for the whole response*, which is coarser than
-  per-result attribution. A server that reported its engines per result would let the
-  discount be exact.
-- 🔧 **Per-result upstream-engine attribution (original note).** Aggregators are discounted, but a URL
-  returned by both Brave and a SearXNG instance that queried Brave still gets a
-  (reduced) second vote instead of collapsing to one independent signal. SearXNG
-  already exposes a per-result `engine`, which is currently discarded.
-  *Clean fix:* carry an optional `upstreamEngines` on `SearchResult`, set it from the
-  SearXNG adapter, and fold same-family contributions during clustering.
-- 🔧 **Adapter test coverage gaps.** Startpage has only configuration/parsing coverage;
-  Open Web Search, Parallel Search MCP and Jina Search have no adapter tests. Add
-  contract tests, especially for `[[String]]` `unresponsive_engines` and the Parallel
-  `excerpts` shape.
-- 🔧 **`JinaSearchProvider` is wired but unreachable.** `SearchPipelineFactory`
-  constructs it when `JINA_API_KEY` is set, but the registry excludes `.jina` from
-  selection. Either make it a selectable opt-in provider or stop constructing it.
-- 🔧 **`URLError.localizedDescription` reaches `last_error`.** It is surfaced through
-  `web_search_status` and `providers_failed`. Mojeek carries its key in the query
-  string, so the risk of a credential appearing in a diagnostic is unverified but not
-  eliminated. Prefer a curated reason string over the platform description.
-- 🔧 **Eight force-unwrapped static URL literals** in provider adapters (e.g.
-  `URL(string: "https://api.tavily.com/search")!`). Safe in practice, but they are the
-  only remaining force unwraps in production code.
-
-### CI (commit `26dc7ce`)
-
-- ✅ GitHub Actions `CI` workflow on `macos-26` (Xcode 26.x, Swift 6.3): debug build,
-  `swift test`, release build, stdio smoke test, then `swift test` again with provider
-  credentials deliberately present to prove hermeticity.
-- ✅ `scripts/mcp_smoke.py` — dependency-free client that drives the built binary
-  through a real handshake and asserts every stdout line is valid JSON-RPC.
-- ✅ Toolchain asserted up front, so an image change fails with a clear message.
-- ✅ CodeQL is also enabled on the repository by GitHub's default setup.
-
-CI found three defects that local builds had hidden:
-
-1. `macos-14` ships Swift 5.10 and cannot parse a `swift-tools-version: 6.3` manifest.
-2. `Package.swift` declared `.copy("Fixtures")` for a directory that git does not
-   track, so a clean checkout failed to build while local builds passed.
-3. A trailing `defer` warning that only a clean build surfaced.
-
-## Open — process
-
-- 🔧 **Scheduled provider smoke test.** Free tiers are not deterministic, so live
-  provider checks belong in a scheduled job, not on every pull request.
-- 🔧 **First tagged release**, now that CI is green.
+| Area | State |
+| --- | --- |
+| MCP server (stdio) | Working; 256 hermetic tests plus live verification against Tavily |
+| HTTP transport | Working; loopback by default, **no auth and no TLS** |
+| Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
+| Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy |
+| Monitor | `mcps-mon` working; provider probing is opt-in for cost reasons |
+| CI | Green; macOS runner capacity is occasionally the bottleneck, not the code |
 
 ---
 
-### Volume soak: measured provider limits (commit `f8a4aec`)
+## Open issues
 
-50 realistic queries through the real binary, with every provider we have credentials
-for switched on (Tavily, DuckDuckGo, Startpage, Parallel). Tavily is the only keyed
-provider; the other three are free.
+Ordered by how likely each is to bite. `ID` is stable for reference in commits.
 
-**Measured limits — these are now facts, not estimates:**
+### ISSUE-1 — Local rate limits are too aggressive for a single-provider setup
 
-| Provider | Behaviour over 50 queries | Verdict |
-| --- | --- | --- |
-| Tavily | 50/50 succeeded, 1 credit each | Reliable while credits last |
-| Parallel (anonymous) | **exactly 20 successes, then 429** | Free tier is ~20 calls per window |
-| DuckDuckGo | **9/50**, one query per ~10s | Usable as a fallback, not a main provider |
-| Startpage | 0 results, blocked by Anubis | Unusable, as documented |
+**Severity:** high for anyone running one provider · **Area:** reliability
 
-**What the run proved about resilience.** With Tavily and Parallel both in play, Parallel
-exhausting its quota degraded the search rather than breaking it: 50 queries produced 241
-results and a single hard error, and Tavily carried every query. The circuit breaker
-stopped hammering the rate-limited provider after 5 rejections and then skipped it
-(24 further skips) instead of repeating failed calls.
+Measured: DuckDuckGo alone failed **41 of 50 queries** once its throttle was reached. The
+local token bucket allows roughly one query per 10s and refuses rather than waiting, and
+with no other provider configured that refusal becomes a hard error. The same run with a
+second provider produced 241 results and one error.
 
-**A design flaw the soak exposed.** That single hard error was query 44, where the
-breaker had opened on Parallel *and* the local token bucket was momentarily empty for
-Tavily. The request was reported as `invalidRequest: all eligible providers were
-skipped` — blaming the caller's query for a transient local condition. Fixed: locally
-skipped providers now raise a retryable `temporarilyUnavailable`.
+**Action:** either let the limiter back off *within* a search's wall-clock budget, or
+return a clear "throttled, retry in Ns" per query instead of an error.
 
-**A usability finding.** DuckDuckGo never ran in the balanced soak (0/50) because the
-mode consults only the two highest-ranked providers, which are Tavily and Parallel. The
-free provider that matched Tavily on quality was therefore unavailable as a fallback.
+### ISSUE-2 — A skipped provider wastes a fan-out slot
 
-## Open — HTTP transport
+**Severity:** medium · **Area:** provider selection
 
-- 🔧 **No authentication and no TLS.** The HTTP transport binds loopback by default and
-  warns when it does not. A public deployment needs a TLS-terminating reverse proxy, and
-  both vendors prefer OAuth for remote servers. Documented rather than half-implemented.
-- 🔧 **No server-initiated streaming.** The stateless path of the SDK has none, and the
-  stateful transport streams only per-request responses. Fine for tool calls; would
-  matter for progress notifications during a long search.
-- 🔧 **HTTP transport has no automated end-to-end test against a real vendor client.**
-  The smoke test drives the protocol directly. A tunnel-based check against OpenAI or
-  Anthropic would be the next level of assurance.
+`balanced` picks the two highest-ranked providers. If one is skipped by its breaker or
+limiter the slot is wasted, even though a third provider was eligible and free. Measured:
+DuckDuckGo contributed **0 of 50** queries in a balanced soak because Tavily and Parallel
+outranked it, so the free provider that matched Tavily on quality was never consulted.
+
+**Action:** refill from the remaining candidates when a selected provider is skipped.
+
+### ISSUE-3 — Per-result upstream-engine attribution is missing
+
+**Severity:** medium · **Area:** fusion correctness
+
+The aggregator duplication discount relies on the upstream engines a provider reports
+**for the whole response**. SearXNG exposes per-result `engine`/`engines`, which the
+adapter currently uses only for provenance metadata. Without per-result attribution the
+discount cannot be exact.
+
+**Action:** carry an optional upstream-engine list on `SearchResult`, populate it from
+the SearXNG adapter, and fold same-family contributions during clustering.
+
+### ISSUE-4 — `web_open` duplicates the page title
+
+**Severity:** low-medium · **Area:** payload size
+
+`openText` writes a synthesised `# Title` heading followed by `result.text`, and a page
+body usually begins with that same title, so it appears twice. Confirmed by inspection of
+`Sources/SwiftWebSearchMCP/ToolSchemas.swift`; not yet measured on a live page.
+
+**Action:** drop the leading heading from the body when it duplicates the title, or omit
+the synthesised heading when the document already starts with one.
+
+### ISSUE-5 — Adapter test coverage is uneven
+
+**Severity:** medium · **Area:** testing
+
+`ProviderContractTests` covers Tavily, Brave, Mojeek, Exa, SearXNG and DuckDuckGo.
+**Startpage** has only configuration and parsing coverage; **Open Web Search**,
+**Parallel Search MCP** and **Jina Search** have no adapter tests at all.
+`LiveProviderTests` exercises **Tavily only**, because it is the only key available, so
+every other adapter is verified against stubs and documentation rather than live.
+
+**Action:** add contract tests for the four uncovered adapters, and live tests as keys
+become available.
+
+### ISSUE-6 — No end-to-end test against a real vendor client
+
+**Severity:** medium · **Area:** compatibility
+
+The schemas satisfy the documented rules for OpenAI, Anthropic and Open Responses, and
+the HTTP transport speaks the protocol correctly, but **no real vendor MCP client has
+completed a handshake**. The compatibility claims rest on documentation, not on a round
+trip.
+
+**Action:** expose the HTTP transport through a tunnel and connect an actual OpenAI or
+Anthropic MCP client.
+
+### ISSUE-7 — HTTP transport has no authentication or TLS
+
+**Severity:** high if exposed · **Area:** security
+
+By design for now: it binds `127.0.0.1`, warns when it does not, and expects a
+TLS-terminating reverse proxy. Both vendors prefer OAuth for remote servers, and the
+no-auth path is only appropriate behind a proxy.
+
+**Action:** decide whether to implement bearer-token auth, or document the reverse-proxy
+requirement as the only supported deployment.
+
+### ISSUE-8 — This Mac's SearXNG does not start at login
+
+**Severity:** low · **Area:** deployment
+
+The container has `--restart unless-stopped`, but that only helps once the Docker daemon
+is running — and on this machine the daemon is not registered to start at login, unlike
+the cluster nodes, where `deploy/provision-node.sh` registers Colima as a service. After
+a reboot the Mac's instance stays down until Docker is started by hand.
+
+**Action:** register the daemon for login on this machine too, or note it as expected.
+
+### ISSUE-9 — The node cluster shares one egress IP
+
+**Severity:** informational (architectural) · **Area:** self-hosting
+
+All four nodes sit behind one NAT and share `182.253.9.73`; this Mac exits via
+`91.99.176.243`. The cluster was provisioned hoping separate instances would give
+independent IPs and recover engines blocked per-address. They do not: DuckDuckGo fails
+from **both** egress points — CAPTCHA from the German exit, connection error from the
+Indonesian one. Four instances behind one address are redundancy, not diversity.
+
+**Action:** none for now. Revisit only if a genuinely different egress becomes available.
+
+### ISSUE-10 — node5 is unprovisioned
+
+**Severity:** low · **Area:** deployment
+
+`node5@100.99.92.66` rejects key authentication with
+`Permission denied (publickey,password,keyboard-interactive)`, while node1–4 accept the
+same key and username pattern. The host is reachable over Tailscale, so this is an
+account or key-authorisation difference rather than a network problem.
+
+**Action:** confirm the correct account or install the public key, then provision it.
+
+### ISSUE-11 — The SearXNG image is not pinned
+
+**Severity:** low · **Area:** reproducibility
+
+`deploy/docker-compose.yml` uses `searxng/searxng:latest`. A rebuild can silently pick up
+a different version, and SearXNG changes engine definitions frequently — exactly the kind
+of change that alters which engines work. The pulled image already has a digest recorded.
+
+**Action:** pin to that digest.
+
+### ISSUE-12 — Provider failures leak `URLError` descriptions
+
+**Severity:** low · **Area:** security hygiene
+
+`HTTPError.from` uses `urlError.localizedDescription`, and that string reaches
+`ProviderFailure.message`, which `web_search_status` and `providers_failed` display.
+Darwin descriptions do not normally include the URL, and Mojeek's key travels in a query
+string, so a credential could in principle appear in a diagnostic. No leak has been
+observed.
+
+**Action:** replace the platform description with a curated reason string.
+
+### ISSUE-13 — CI depends on macOS runner availability
+
+**Severity:** low · **Area:** process
+
+Runs have queued for 15+ minutes and been superseded by the `cancel-in-progress`
+concurrency group. This is capacity, not code: every run that obtained a runner passed.
+It is recorded because "the check did not run" must not be mistaken for "the check
+failed".
+
+**Action:** none; note it when reporting CI status.
+
+---
+
+## Observations
+
+Measured behaviour worth keeping. None of it is a defect.
+
+### Provider behaviour
+
+| Provider | Observation |
+| --- | --- |
+| Tavily | 50/50 in a soak, 1 credit each, ~1.2–3.2s. **Weak on interpretive queries**: for "why unix failed the top 500 list" it returned six off-topic technical-support pages while free providers found the actual story. |
+| Parallel (anonymous) | **Exactly 20 successes, then HTTP 429.** Reproduced deliberately. |
+| DuckDuckGo | Good results when it works, but throttles to about one query per 10s; a bot challenge arrives as **HTTP 202**, not 403. |
+| Startpage | Blocked by an Anubis proof-of-work challenge. Effectively unusable through plain HTTP. |
+| SearXNG (self-hosted) | Aggregates Google CSE and Brave. Served **25/25** queries alongside Tavily with 0 failures — a strictly better no-key fallback than Parallel, though slower. |
+
+### Engine availability from this network
+
+- **Google CSE and Brave** contribute everywhere, about 20 results each.
+- **DuckDuckGo is CAPTCHA-blocked** from this Mac and errors from the nodes' egress.
+  SearXNG reports this in `unresponsive_engines`, which is why the monitor surfaces it.
+- **Brave rate limits per IP**: rapid successive queries returned "too many requests".
+
+### Fusion
+
+- Provider **registry weights are all 1.0**. The score is `weight / (k + rank)`, so a
+  weight ratio wider than the reachable rank ratio `(k + maxRank) / (k + 1)` — about 1.07
+  for five results at `k = 60` — lets one provider's entire list outrank another's
+  regardless of relevance. The previous weights spanned 0.8 to 1.1, a ratio of 1.375, and
+  Tavily's sixth result beat Parallel's first by 1.82×.
+- Quality is carried by **corroboration** and the per-domain cap, which cannot override
+  rank.
+
+### Cluster and monitor
+
+- Nodes are **faster as providers** than the Mac's local instance: node1 0.48s, node3
+  0.98s, this Mac 1.32s per query, because their VMs are otherwise idle.
+- The server accepts **one `SEARXNG_BASE_URL`** at a time, so the extra instances are a
+  choice of endpoint, not parallel fan-out.
+- `mcps-mon --probe` costs one credit per keyed provider per refresh. A 10s interval
+  would spend ~360 credits/hour and exhaust a 1000-credit month in under three hours,
+  which is why a 60s floor now applies.
+
+### Tooling traps worth remembering
+
+Each of these presented as something else during the node rollout:
+
+| Symptom | Real cause |
+| --- | --- |
+| `brew: command not found` on a machine that has Homebrew | An ssh command runs a **non-login** shell, so `brew shellenv` never applies |
+| `brew install docker` exits non-zero yet installs fine | It cannot symlink Docker Desktop completions into an absent `/Applications/Docker.app` |
+| `docker: command not found` after a successful install | lima's `docker.lima` already occupies the name, so linking is skipped |
+| Every pull fails: `docker-credential-desktop: executable file not found` | A leftover `~/.docker/config.json` points at the Desktop credential helper |
+| `ssh -n host 'bash -s' < script` runs nothing, exit 0 | `-n` redirects stdin from `/dev/null`, so the script is never fed in |
+
+---
+
+## Decisions
+
+Choices that would look arbitrary later without the reasoning.
+
+| Decision | Why |
+| --- | --- |
+| No blanket aggregator discount in fusion | It degenerates into provider preference; see the weights note above |
+| Schemas closed with `additionalProperties: false` and fully `required` | OpenAI strict mode **requires** it; the common failure is a missing one, not a present one |
+| Optional arguments are nullable types, not omitted from `required` | The documented strict-mode idiom; `default` is not a supported keyword |
+| `try!` removed from the server | An encoding failure should become a tool error, not a crash. The MCP SDK's generic `Codable` initializer outranks its non-throwing one, so one documented helper handles it |
+| Scrapers are opt-in and disabled by default | Their markup is not a contract, and both targets actively defend against automation |
+| Testable monitor code lives in the library, not the executable | An executable's symbols cannot be imported by a test target |
+| A locally skipped provider raises a retryable error, not `invalidRequest` | A transient local rate limit was blaming the caller's query |
+| 60s floor on probe intervals | Protects a metered free tier from an accidental 360-credit/hour loop |
+
+---
+
+## Recently resolved
+
+Newest first. Each entry names the commit so the change can be found.
+
+| Item | Commit |
+| --- | --- |
+| Monitor `r` key did nothing; probe interval could drain a free tier | `fbe27f9` |
+| Provider-kind column cramped; provider header and footer overflowed an 80-column terminal | `edac578`, `738411c` |
+| Added the `mcps-mon` dashboard (216 → 256 tests) | `edac578` |
+| Provisioned SearXNG on node1–4, with Colima and start-at-login | `39ba7db` |
+| Added self-hosted SearXNG on this machine as a no-key provider | `e150388` |
+| **Fusion degenerated into provider preference** (found by live comparison) | `2f20cbd` |
+| Placeholder credentials were activating the live test suite | `5204fda` |
+| Added the Streamable HTTP transport | `eebab38` |
+| Hardened schemas for OpenAI, Anthropic and Open Responses | `c7dca46` |
+| Fixed Tavily `published_date` never decoding | `34e01bb` |
+| Fixed error misattribution, silent provider fallback and double discount | `15eeac5` |
+| Reconciled histories and pushed the implementation | `7bd7a5c`, `ae65097` |
+
+---
 
 ## Known limitations
 
-- ⚠️ **A client that closes stdin before reading its replies can lose a response.**
-  The MCP SDK dispatches each request to a detached task and marks the transport
-  disconnected as soon as stdin reaches EOF, so a reply already in flight cannot be
-  written. Compliant clients keep stdin open until they have read every response, which
-  is what the stdio transport contract requires, and the shipped smoke test does this.
-  Fixing it properly means owning the stdio transport instead of using the SDK's, which
-  is not justified for non-compliant clients. Recorded here rather than papered over
-  with a sleep.
-- ⚠️ **`web_open` does not execute JavaScript.** JS-heavy pages depend on the Jina
-  Reader fallback.
-- ⚠️ **Startpage cannot work through a plain HTTP client.** It serves an Anubis
-  proof-of-work challenge, so it normally reports itself unavailable.
-- ⚠️ **Parallel Search MCP's upstream tool contract is third-party and unverified.**
-  Disabled by default behind `SEARCH_ENABLE_PARALLEL`.
-- ⚠️ **"Open Web Search" has no authoritative published specification.** The adapter is
-  a configurable, defensively parsed aggregator, active only when
-  `OPEN_WEB_SEARCH_URL` is set.
-- ⚠️ **SearXNG needs JSON enabled.** The shipped `settings.yml` serves only `html`, so
-  `format=json` returns 403 until the operator adds `json` to `search.formats`.
-- ⚠️ **DuckDuckGo serves an "anomaly" bot challenge as HTTP 202**, not 403. Handled,
-  but scrape reliability is inherently poor.
-- ⚠️ **Google Custom Search JSON and Bing Search APIs are deliberately unsupported**:
-  Google's is closed to new customers and retires in 2027; Bing's was retired in
-  August 2025.
+Accepted, not scheduled.
+
+- `web_open` does not execute JavaScript; JS-heavy pages depend on the Jina Reader
+  fallback.
+- Startpage cannot work through a plain HTTP client.
+- Parallel Search MCP's upstream contract is third-party and unverified.
+- "Open Web Search" has no authoritative published specification; it is a configurable,
+  defensively parsed aggregator.
+- SearXNG needs `json` in `search.formats`; the stock image enables only `html`.
+- The HTTP transport has no auth or TLS, and no server-initiated streaming.
+- Google Custom Search JSON and Bing Search are deliberately unsupported: Google's is
+  closed to new customers and retires in 2027, Bing's was retired in August 2025.
 
 ## Ideas
 
-- 💡 **Use the node cluster as multiple search vantage points.** Four Mac Minis plus this
-  machine are reachable (8 CPU / 8 GB each) and all authenticate by SSH key. Engines
-  block by IP, and DuckDuckGo is CAPTCHA-blocked from this machine specifically, so
-  running a SearXNG instance per node would give each one an independent IP and could
-  restore the indexes that are currently lost. Untested. A smaller first step is a
-  shared result cache, since the cluster adds reach rather than index depth.
-- 💡 **Local result cache.** 24 GB of RAM here and ~70 GB free disk. The in-process cache
-  is already bounded at 256 entries; a disk-backed cache would cut upstream calls
-  substantially for repeated developer queries and reduce engine rate limiting.
+Not scheduled, possibly useful.
 
-
-- 💡 Disk cache for repeated coding-agent workflows (v1 is in-memory only).
-- 💡 Optional provider-specific parameter passthrough behind an explicit flag.
-- 💡 `web_open` PDF text extraction (currently returned as raw bytes only if the
-  content type is textual).
+- **A disk-backed result cache.** The in-process cache holds 256 entries; this machine
+  has 24 GB of RAM and ~69 GB free disk. Would cut upstream calls for repeated developer
+  queries.
+- **Query several SearXNG instances in one search.** They are faster than the local
+  instance; the limitation is that provider selection takes one URL.
+- **A launch agent for the container daemon on this Mac**, so the local instance
+  survives a reboot (ISSUE-8).
