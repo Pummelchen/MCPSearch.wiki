@@ -7,8 +7,8 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** commit `fbe27f9` — monitor refresh-key fix and probe cost guard.
-Suite at **256 tests**.
+**Last updated:** commit `b2a6b82` — all build warnings cleared. Suite at **256 tests**,
+clean build warning-free.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. [Observations](#observations) are measurements and
@@ -264,6 +264,8 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| Cleared 24 build warnings, including an unsafe `ChannelHandlerContext` capture | `b2a6b82` |
+| Organised the README and indexed `docs/` | `cb10bd2` |
 | Monitor `r` key did nothing; probe interval could drain a free tier | `fbe27f9` |
 | Provider-kind column cramped; provider header and footer overflowed an 80-column terminal | `edac578`, `738411c` |
 | Added the `mcps-mon` dashboard (216 → 256 tests) | `edac578` |
