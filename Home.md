@@ -11,7 +11,7 @@ clients reliable public-web search and page fetching over stdio.
 | --- | --- |
 | Repository | [Pummelchen/MCPSearch](https://github.com/Pummelchen/MCPSearch) |
 | Language | Swift 6.3.3, strict concurrency (language mode 6) |
-| Transport | MCP over stdio |
+| Transport | MCP over stdio (default) and Streamable HTTP (opt-in) |
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9, plus Jina for page extraction |
 | Tests | 179, no network required |
@@ -24,6 +24,7 @@ clients reliable public-web search and page fetching over stdio.
 | Page | What it covers |
 | --- | --- |
 | **[Installation](Installation)** | Requirements, building, wiring into an MCP client |
+| **[Compatibility](Compatibility)** | OpenAI, Anthropic, Open Responses, and the schema rules they impose |
 | **[Tools Reference](Tools-Reference)** | Every tool, argument, response field and error |
 | **[Architecture](Architecture)** | Layering, request lifecycle, rank fusion |
 | **[Providers](Providers)** | The adapters and the API quirks they depend on |

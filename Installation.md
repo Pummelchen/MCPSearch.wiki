@@ -88,6 +88,38 @@ Notes that apply to every client:
 | Cursor / VS Code | the client's MCP server settings |
 | Codex | its MCP server configuration |
 
+## Transport: stdio or HTTP
+
+stdio is the default and is what local clients use, because they launch the server as a
+subprocess and speak JSON-RPC over the pipes.
+
+```bash
+SwiftWebSearchMCP                      # stdio (default)
+SwiftWebSearchMCP --transport http --port 8080
+```
+
+The HTTP transport exists for the remote MCP connectors used by OpenAI's Responses API
+and Anthropic's Messages API, neither of which can reach a stdio server. It serves the
+MCP endpoint at `/mcp` plus a plain `GET /health` liveness probe.
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `--transport <stdio\|http>` | `stdio` | Which transport to serve |
+| `--port <n>` | `8080` | HTTP port |
+| `--host <addr>` | `127.0.0.1` | HTTP bind address |
+| `--http-path <path>` | `/mcp` | MCP endpoint path |
+| `--help` | — | Print usage |
+
+`--port`, `--host` and `--http-path` imply the HTTP transport, so `--transport http` is
+not required alongside them. Invalid arguments exit with status 2 and print usage rather
+than silently starting the wrong transport.
+
+> The HTTP transport binds loopback only unless you pass `--host`, and it has **no
+> authentication**. Put a TLS-terminating reverse proxy in front before exposing it;
+> both vendors require an `https://` connector URL. See **[Security](Security)**.
+
+See **[Compatibility](Compatibility)** for client-specific configuration.
+
 ## Verifying the install
 
 Run the server directly and complete a handshake:

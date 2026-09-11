@@ -1,4 +1,4 @@
-[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · Testing · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
+[Home](Home) · [Installation](Installation) · [Compatibility](Compatibility) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · Testing · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
 
 ---
 
@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 186 (plus 6 opt-in live tests) |
+| Tests | 209 (plus 6 opt-in live tests) |
 | Runtime | ~6 seconds |
 | External network | **not required** |
 | Warnings | none, from a clean build |
@@ -46,6 +46,8 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `ProviderContractTests` | Per-adapter contract and failure taxonomy |
 | `SearchOrchestratorTests` | Selection, fan-out, failover, timeouts, caching, domain filtering |
 | `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity |
+| `SchemaCompatibilityTests` | Every advertised schema against the strictest client rules |
+| `TransportConfigurationTests` | CLI flag parsing, defaults and rejection of bad arguments |
 | `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness |
 | `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless a key is present |
 
@@ -115,8 +117,11 @@ pull request to `main`:
 1. `swift build --build-tests`
 2. `swift test`
 3. `swift build -c release`
-4. `python3 scripts/mcp_smoke.py` against the release binary
-5. `swift test` **again with provider credentials present**, proving hermeticity
+4. `python3 scripts/mcp_smoke.py` — stdio handshake and stdout purity
+5. `python3 scripts/mcp_smoke.py --http` — starts the HTTP transport, waits for
+   `/health`, drives a full stateful session over SSE, and checks that requests
+   without a session, without SSE in `Accept`, and from a cross-origin page are refused
+6. `swift test` **again with provider credentials present**, proving hermeticity
 
 The toolchain version is asserted before anything else, because a
 `swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift.
@@ -161,6 +166,18 @@ This suite exists because it found a defect the stub tests could not: Tavily's
 `published_date` silently decoded to nil, since the DTO maps keys explicitly while the
 adapter had been applying `.convertFromSnakeCase`, which rewrites the key before those
 mappings are consulted.
+
+## Cross-client schema rules
+
+`SchemaCompatibilityTests` walks every advertised input and output schema, via a real
+`tools/list` over stdio, and fails on any construct a mainstream client rejects: a
+missing `additionalProperties: false`, a property that is not also required, a banned
+keyword (`format`, `default`, `oneOf`, `allOf`, `not`), an object without `properties`,
+an array without `items`, a non-object root, or an over-long tool or property name. It
+also asserts that defaults are documented in descriptions rather than declared, and that
+every required-but-optional property is nullable so a strict client can omit it.
+
+See **[Compatibility](Compatibility)** for why each rule exists.
 
 ## Not covered here
 

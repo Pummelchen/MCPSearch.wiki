@@ -1,13 +1,12 @@
 # Project Tracker
 
-[Home](Home) · [Installation](Installation) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · Project Tracker
+[Home](Home) · [Installation](Installation) · [Compatibility](Compatibility) · [Tools Reference](Tools-Reference) · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · Project Tracker
 
 ---
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** commit `34e01bb` — "Fix Tavily published_date never decoding, add opt-in
-live tests".
+**Last updated:** commit `eebab38` — "Add an opt-in Streamable HTTP transport".
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -73,6 +72,33 @@ Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 - ✅ `.gitignore` now excludes `config.env` and `*.env` while keeping `example.env`
   tracked, so a live key cannot be committed by accident.
 
+### Client compatibility (commits `c7dca46`, `eebab38`)
+
+Verified against official OpenAI, Anthropic and Open Responses documentation, then
+encoded as executable tests.
+
+- ✅ **Streamable HTTP transport** added behind `--transport http`, so the remote MCP
+  connectors used by OpenAI's Responses API and Anthropic's Messages API can reach the
+  server. stdio remains the default. Uses the SDK's stateful transport (the stateless one
+  cannot complete a handshake) with a small swift-nio HTTP server in front; swift-nio was
+  already a transitive dependency, so no new download.
+- ✅ **Schema hardening.** Removed `format: "uri"` and every `default` keyword, both of
+  which strict consumers reject; expressed optional arguments as nullable types and
+  listed every property in `required`, which is what strict mode demands. Two of these
+  were the opposite of the initial assumption: `additionalProperties: false` is
+  *required* (not risky) and nullable unions are officially supported.
+- ✅ **Output schemas made truthful.** All three previously lacked
+  `additionalProperties: false` and declared fewer required fields than properties, so
+  none would have survived strict validation. Every declared property is now always
+  emitted, with explicit nulls for absent values.
+- ✅ **Removed duplicated page text**, which had pushed a `web_open` result to ~25 000
+  characters. It now travels once; a live fetch dropped from 24 811 to 12 534 characters.
+- ✅ **`SchemaCompatibilityTests`** lock all of this in, and `TransportConfigurationTests`
+  cover CLI parsing.
+- ✅ **Open Responses** requires no server changes: its published tool types are
+  `function` only, and MCP appears once as a non-normative example. The wiki records this
+  so it is not re-investigated.
+
 ## Open — code
 
 - 🔧 **Per-result upstream-engine attribution.** Aggregators are discounted, but a URL
@@ -120,6 +146,18 @@ CI found three defects that local builds had hidden:
 - 🔧 **First tagged release**, now that CI is green.
 
 ---
+
+## Open — HTTP transport
+
+- 🔧 **No authentication and no TLS.** The HTTP transport binds loopback by default and
+  warns when it does not. A public deployment needs a TLS-terminating reverse proxy, and
+  both vendors prefer OAuth for remote servers. Documented rather than half-implemented.
+- 🔧 **No server-initiated streaming.** The stateless path of the SDK has none, and the
+  stateful transport streams only per-request responses. Fine for tool calls; would
+  matter for progress notifications during a long search.
+- 🔧 **HTTP transport has no automated end-to-end test against a real vendor client.**
+  The smoke test drives the protocol directly. A tunnel-based check against OpenAI or
+  Anthropic would be the next level of assurance.
 
 ## Known limitations
 

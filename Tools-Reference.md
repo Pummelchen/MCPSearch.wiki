@@ -1,6 +1,6 @@
 # Tools Reference
 
-[Home](Home) · [Installation](Installation) · Tools Reference · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
+[Home](Home) · [Installation](Installation) · [Compatibility](Compatibility) · Tools Reference · [Architecture](Architecture) · [Providers](Providers) · [Configuration](Configuration) · [Reliability](Reliability) · [Security](Security) · [Testing](Testing) · [Troubleshooting](Troubleshooting) · [Project Tracker](Project-Tracker)
 
 ---
 
@@ -24,6 +24,13 @@ Search the public web and return ranked, deduplicated results with provenance.
 | `locale` | string | no | — | e.g. `en-US`, `de-DE` |
 | `provider` | enum | no | `auto` | Force one provider |
 | `mode` | enum | no | `balanced` | `fast`, `balanced`, `thorough` |
+
+> **Optional arguments are expressed as nullable types.** Every declared property also
+> appears in `required`, because strict consumers such as OpenAI require that; an
+> optional field is written as `["string", "null"]` and simply omitted by clients that
+> are not strict. Defaults are documented in each description rather than declared with
+> a `default` keyword, which strict consumers reject. See
+> **[Compatibility](Compatibility)**.
 
 `provider` accepts `auto` plus every selectable adapter id: `tavily`, `brave`,
 `mojeek`, `exa`, `searxng`, `open_web_search`, `duckduckgo`, `startpage`, `parallel`.
@@ -117,8 +124,13 @@ Fetch one public URL and return readable text.
 3. If both fail, the original fetch error is reported — not a generic message.
 
 The response records `final_url` (after redirects), `status`, `content_type`, `title`,
-`extraction_method` (`raw_text`, `html_extraction`, `jina_reader`), `truncated` and
-`warnings`.
+`extraction_method` (`raw_text`, `html_extraction`, `jina_reader`), `truncated`,
+`text_characters` and `warnings`.
+
+The readable text appears **once**, in the text content block; `structuredContent`
+carries the metadata and reports its length through `text_characters`. Duplicating it
+would roughly double the payload and push a large fetch towards the per-result ceilings
+some hosts enforce.
 
 ### Security
 
