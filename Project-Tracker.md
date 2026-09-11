@@ -6,7 +6,8 @@
 
 Status of work on MCPSearch. **Updated after every push.**
 
-**Last updated:** commit `6974d65` — "Slim the README and point to the wiki for detail".
+**Last updated:** commit `34e01bb` — "Fix Tavily published_date never decoding, add opt-in
+live tests".
 
 Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 
@@ -56,6 +57,21 @@ Legend: ✅ done · 🔧 open · ⚠️ known limitation · 💡 idea
 - ✅ **Reliability** was added as its own page, documenting the timeouts, retries,
   circuit breakers, rate limits and cache that enforce the "one vendor outage never
   fails a search" rule, including the failover matrix.
+
+### Live verification against a real provider (commit `34e01bb`)
+
+- ✅ Verified the Tavily adapter against the live API with a free-tier key: search,
+  normalization, recency filtering, advanced depth, orchestration, caching and status
+  all behave as designed. A basic search costs 1 credit, advanced 2.
+- ✅ **Fixed a real bug the stub tests could not catch.** `published_date` always
+  decoded to nil: the DTO maps multi-word fields with explicit `CodingKeys`, but the
+  adapter decoded with `.convertFromSnakeCase`, which rewrites the key to
+  `publishedDate` *before* those mappings are consulted. Every stub fixture had omitted
+  the field, and the RFC 1123 date test passed vacuously against a nil date.
+- ✅ Added `LiveProviderTests`, opt-in and self-skipping, written to be frugal with a
+  metered tier, plus a stub-based regression test for the decoder bug.
+- ✅ `.gitignore` now excludes `config.env` and `*.env` while keeping `example.env`
+  tracked, so a live key cannot be committed by accident.
 
 ## Open — code
 

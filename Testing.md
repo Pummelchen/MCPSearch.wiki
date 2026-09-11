@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 179 |
+| Tests | 186 (plus 6 opt-in live tests) |
 | Runtime | ~6 seconds |
 | External network | **not required** |
 | Warnings | none, from a clean build |
@@ -47,6 +47,7 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `SearchOrchestratorTests` | Selection, fan-out, failover, timeouts, caching, domain filtering |
 | `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity |
 | `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness |
+| `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless a key is present |
 
 ---
 
@@ -133,11 +134,38 @@ Automation is not ceremony here: it found three defects that local builds had hi
 
 ---
 
+## Live provider tests
+
+```bash
+swift test --filter LiveProviderTests
+```
+
+These call real APIs, so they are **opt-in and skipped by default**. They run only when
+`TAVILY_API_KEY` is present, either in the environment or in a git-ignored `config.env`
+at the package root.
+
+They are written to be frugal with a metered free tier: `fast` mode, small result
+counts, and most assertions made against a *single* live response. The authentication
+path is covered with a deliberately invalid key, which costs no credits. Coverage:
+
+| Test | What it proves | Cost |
+| --- | --- | --- |
+| Invalid key | A rejected credential is classified as authentication, not transient | free |
+| Search | Live results normalize correctly, with scores and sequential ranks | 1 credit |
+| Recency | A recency filter returns dated results, so the filter is verifiable | 1 credit |
+| Orchestration | Full path with fusion and a cache hit on the repeat query | 1 credit |
+| Thorough mode | The advanced-depth mapping reaches the live service | 2 credits |
+| Status | A live key reports `ready` and the payload never contains the key | free |
+
+This suite exists because it found a defect the stub tests could not: Tavily's
+`published_date` silently decoded to nil, since the DTO maps keys explicitly while the
+adapter had been applying `.convertFromSnakeCase`, which rewrites the key before those
+mappings are consulted.
+
 ## Not covered here
 
-Live provider behaviour is non-deterministic and free tiers are metered, so live smoke
-tests belong in a scheduled job rather than the unit suite. That is open work on the
-[Project Tracker](Project-Tracker).
+Live provider behaviour is non-deterministic and free tiers are metered. A *scheduled*
+live smoke test on CI is still open work on the [Project Tracker](Project-Tracker).
 
 ---
 

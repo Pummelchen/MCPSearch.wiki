@@ -53,6 +53,11 @@ AI-oriented search with an optional synthesised answer.
   the filter is verifiable.
 - Tavily has **no `days` parameter**; unknown fields are rejected, so it is never sent.
 - The answer field is surfaced in `warnings` with attribution.
+- **`published_date` is RFC 1123, not ISO 8601** (`Tue, 24 Mar 2026 10:00:00 GMT`).
+- The response DTO maps its multi-word fields with explicit `CodingKeys`, so it must be
+  decoded with **default** keys. Applying `.convertFromSnakeCase` rewrites the incoming
+  key to `publishedDate` before those mappings are consulted, which silently yields nil.
+  This was a real defect caught only by testing against the live API.
 
 ## Brave Search
 
