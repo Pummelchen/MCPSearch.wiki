@@ -352,6 +352,15 @@ Dependencies, merges and deliberate exclusions are recorded in the
 
 ### P0 — Restore green (blocking)
 
+47. **Make a local build possible at all — do this before anything else.** `.build` is
+    inside Dropbox and Dropbox has evicted its state: `build.db` and `debug.yaml` are
+    `compressed,dataless` and cannot be read (a 5s read times out; a 60s `cat` of
+    `build.db` never returned), so `swift build --build-tests` sits at 0% CPU with no
+    compiler children, blocked in llbuild's `mmap()` of the build file. Measured
+    2026-09-13: 15 dataless files under `.build` while `Sources/` and `Package.swift`
+    read normally. Every remaining task needs this loop. *Done when:* `swift build
+    --build-tests` and the hermetic `swift test` complete on this machine, with the build
+    directory either outside Dropbox (`--scratch-path`) or held offline.
 1. **Fix the stale smoke-test tool list.** `scripts/mcp_smoke.py:53` and the docstring at
    `:6-7` must expect four tools. *Done when:* both smoke modes pass locally against a fresh
    release build and CI is green at the new HEAD, including the previously unreachable steps.
@@ -478,9 +487,13 @@ Dependencies, merges and deliberate exclusions are recorded in the
 
 Reviewed as a whole after it was written.
 
-- **Dependencies.** 1 → 2, 3 (nothing can be verified until the smoke test passes); 4 → 5, 6;
+- **Dependencies.** 47 blocks everything (no local build, no verification loop); 1 → 2, 3
+  (nothing can be verified until the smoke test passes); 4 → 5, 6;
   9 and 26 need task 3's fresh build; 27 needs task 1 so the HTTP smoke actually runs;
   34-39 must follow the behaviour changes in 11-19 or they will be written twice.
+- **Numbering exception.** 47 was appended rather than inserted as 1 so that no identifier
+  referenced from a commit message moves — the same reason the issue IDs are stable. It
+  still belongs to the first group and is done first.
 - **Merges made during the audit.** The unrelated no-op statement became part of task 23
   rather than its own item. ISSUE-17 stayed one issue with two tasks because the caller-visible
   symptom is identical. The port convention moved out of the security phase, where it did not
@@ -633,6 +646,7 @@ Each of these presented as something else during the node rollout:
 | SSH to a node refuses a password that works elsewhere | Each node's account **matches its hostname** (`node1@node1`); there is no shared login |
 | `dig` returns `rpz.biznet.` for a public hostname | The ISP blocks that name by DNS policy, and it answers the same for 8.8.8.8 and 1.1.1.1, so changing the resolver does not help |
 | A domain resolves and answers `curl` from the host, but not from inside a container | Check whether the failure is the resolver or the request shape before blaming the container network |
+| `swift build` sits at 0% CPU forever with no compiler child processes | `.build` lives inside Dropbox, which evicted its state files: `build.db` and `debug.yaml` carry the `compressed,dataless` flag, and llbuild blocks in `mmap()` waiting for a file the provider never materialises. 15 files under `.build` were dataless when measured, while `Sources/` was fine. Build to a scratch path outside Dropbox, or make the folder available offline |
 
 ---
 
