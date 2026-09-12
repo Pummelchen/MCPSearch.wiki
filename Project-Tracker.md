@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `41d5693`, wiki follows it. Suite at **287 tests**,
+**Last updated:** implementation `41d5693`, wiki `187e590`. Suite at **287 tests**,
 clean build warning-free.
 Last work: added grounded answer synthesis (`web_answer`) after measuring why the model
 cannot be a search provider.
