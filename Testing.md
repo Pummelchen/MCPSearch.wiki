@@ -10,10 +10,32 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 287 (plus opt-in live tests, skipped without a real key) |
+| Tests | 309 (6 of them opt-in live tests, skipped without a real `TAVILY_API_KEY`) |
 | Runtime | ~13 seconds |
-| External network | **not required** |
+| External network | **not required** for the default suite |
 | Warnings | none, from a clean build |
+
+---
+
+## Local development on a synced folder
+
+The commands above are correct for a normal checkout and are exactly what CI runs on a
+clean `macos-26` runner. On a machine where the repository lives inside Dropbox, a plain
+`swift build` can still stall even after the evicted `.build` state has been cleared:
+`swift-frontend` blocks in `pread` at 0% CPU while `fileproviderd` saturates a core.
+Building to a scratch path **outside** the synced folder is the verified workaround:
+
+```bash
+swift build --build-tests --scratch-path ~/Library/Caches/MCPSearch/scratch
+swift build -c release     --scratch-path ~/Library/Caches/MCPSearch/scratch
+swift test                 --scratch-path ~/Library/Caches/MCPSearch/scratch
+python3 scripts/mcp_smoke.py \
+  "$(swift build -c release --scratch-path ~/Library/Caches/MCPSearch/scratch --show-bin-path)/SwiftWebSearchMCP"
+```
+
+`.build` is marked with the `com.dropbox.ignored` extended attribute so Dropbox leaves it
+alone and there are no dataless files under it. This is a local-environment workaround,
+not a repository requirement.
 
 ---
 
@@ -46,6 +68,7 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `FusionAndReliabilityTests` | RRF fusion, deduplication, diversity capping, aggregator weighting, circuit breaker, rate limiter, cache |
 | `URLPolicyTests` | SSRF: schemes, loopback/private/metadata literals, DNS resolution, IP classification |
 | `HTMLExtractorTests` | Readable-text extraction, boilerplate removal, scraper parsing, challenge detection |
+| `FetchBehaviorTests` | `web_open`'s direct fetch path against a real socket: non-2xx is `fetchFailed` (not a provider network failure), a missing page keeps its own error, a success yields readable text |
 | `HTTPClientTests` | Retry, `Retry-After`, idempotency, size limits, cancellation, Latin-1 fallback |
 | `ProviderContractTests` | Per-adapter contract and failure taxonomy |
 | `AnswerSynthesizerTests` | Grounding rules, citation validation and renumbering, refusal handling, thinking-mode request shape, credential placement |
@@ -105,11 +128,18 @@ A dependency-free client that drives the built binary through a real handshake a
 asserts that:
 
 1. `initialize` succeeds and reports the expected server identity;
-2. `tools/list` exposes exactly four tools with valid object schemas, and `web_answer`
-   exposes no model-selection argument;
+2. `tools/list` advertises the four **documented** tools with usable object schemas. This
+   is a *presence* check, not an exact-inventory assertion: the exact set is asserted in
+   Swift by `StdioServerTests`, and `SchemaCompatibilityTests` lints every schema. The
+   script prints — but does not fail on — any extra tool, so adding a tool cannot require
+   editing two languages in lockstep. An extra tool is visible in the log. `web_answer`
+   must expose no model-selection argument;
 3. `web_search` with no provider configured fails as an *actionable tool error*;
 4. every line written to stdout is valid JSON-RPC;
 5. diagnostics appear on stderr, never stdout.
+
+Keeping a second exhaustive tool list in the script is exactly what let a fourth tool ship
+while it still demanded three, which turned CI red for an otherwise-correct release.
 
 It keeps stdin open until all replies have been read, which is what the stdio transport
 contract requires.

@@ -12,7 +12,7 @@ server's only path from untrusted input to the network, and therefore an SSRF bo
 | Reaching internal services | `http://192.168.1.1/admin`, `http://wiki.corp/` |
 | Cloud credential theft | `http://169.254.169.254/latest/meta-data/` |
 | Local file disclosure | `file:///etc/passwd` |
-| Obfuscated encodings | `http://2130706433/`, `http://0x7f000001/`, `http://127.1/` |
+| Obfuscated encodings | `http://2130706433/`, `http://0x7f000001/`, `http://127.1/`, `http://[::ffff:127.0.0.1]/` |
 | DNS pointing at internal space | a public-looking name resolving to `10.0.0.5` |
 | Redirect-based bypass | a public URL redirecting to a metadata address |
 | Credential leakage into logs | API keys inside query strings |
@@ -61,6 +61,17 @@ the policy.
 A deliberate denial is never retried through the Jina Reader fallback, which would
 otherwise route around the policy entirely.
 
+### Accepted limitation: the connection is not pinned to the validated address
+
+Validation and connection are two separate DNS lookups. `URLSession` resolves the host
+again when it connects, so a name whose answer changes between the policy check and the
+connect — a **DNS-rebinding** attack — can still land on a private address. Closing the
+window would require binding the validated address to the connection, which `URLSession`
+does not expose and which would also break TLS certificate validation for the original
+hostname. The window is **one DNS TTL**, and every redirect hop is re-validated, so a
+redirect cannot walk past the policy. This is recorded as an accepted limitation on the
+[Project Tracker](Project-Tracker), not left implicit.
+
 ---
 
 ## What is refused
@@ -74,8 +85,16 @@ otherwise route around the policy entirely.
 | Multicast | `224/4`, `ff00::/8` |
 | Broadcast | `255.255.255.255` |
 | Unspecified | `0.0.0.0`, `::` |
-| Reserved | `240/4`, `192.0.0/24`, `198.18/15`, `2001:db8::/32` |
+| Reserved | `0.0.0.0/8`, `240/4`, `192.0.0/24`, `198.18/15`, `2001:db8::/32` |
 | Cloud metadata | `169.254.169.254`, `100.100.100.200`, `fd00:ec2::254` |
+
+An IPv6 literal can **carry** an IPv4 destination, so the classifier unwraps the address
+it actually reaches before judging it: IPv4-mapped (`::ffff:0:0/96`), the deprecated
+IPv4-compatible `::/96`, NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`) and Teredo
+(`2001:0::/32`, whose client address is stored inverted). Native checks run first, so
+`::1`, `::` and `fe80::` are classified as themselves and never reach the unwrapping.
+This closes a real bypass: `http://[::ffff:127.0.0.1]/` reached IPv4 loopback before the
+fix.
 
 ---
 
@@ -105,8 +124,32 @@ It does **not** lift the scheme allow-list: `file:`, `data:` and similar remain 
 Mojeek's key necessarily travels in the request URL. That request is never logged with
 its URL, and tests assert that no credential appears in logs or tool output.
 
+Provider failure messages are **curated from the error code**, never built from
+`URLError.localizedDescription`. That platform string can echo the failing URL, and a
+Mojeek key lives in the query string, so a diagnostic could otherwise carry a credential.
+
 No credential belongs in the repository, and the committed tree is scanned for
 key-shaped strings during review.
+
+---
+
+## The HTTP transport: no auth, by design
+
+The HTTP transport has **no built-in authentication and no TLS**. That is a deliberate
+decision, not an oversight:
+
+- **Loopback is the default.** The server binds `127.0.0.1` unless `--host` says
+  otherwise, so a default deployment is not reachable off the machine.
+- **A non-loopback bind is allowed but warns.** The server logs a warning at startup
+  because it is serving unauthenticated MCP over the network.
+- **The only supported exposed deployment is behind a TLS-terminating reverse proxy,**
+  which is also where authentication belongs and can be added. Both vendors require an
+  `https://` connector URL in any case.
+- **Bearer-token auth in the server is deliberately out of scope.** It is not planned and
+  should not be assumed; the reverse proxy is the supported control point.
+
+This is ISSUE-7 on the [Project Tracker](Project-Tracker), kept open as an accepted
+limitation. See **[Compatibility](Compatibility)** for the transport rules.
 
 ---
 
@@ -114,8 +157,10 @@ key-shaped strings during review.
 
 - The server identifies itself honestly as `SwiftWebSearchMCP/1.0`.
 - It does not impersonate Chrome or Safari to defeat bot controls.
-- Scrapers are disabled by default, rate limited hard and down-weighted during fusion,
-  precisely because their targets defend against automation.
+- Scrapers are disabled by default and rate limited hard, precisely because their targets
+  defend against automation. They are **not** down-weighted during fusion:
+  `RankFusion.Configuration.scraperWeight` is 1.0 by deliberate design, because a lower
+  weight would let a scraper's worst result outrank another provider's best.
 - Each provider is contacted only as often as a request requires: provider limits are
   treated as a ceiling, not a quota to consume.
 

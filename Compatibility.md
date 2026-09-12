@@ -63,8 +63,13 @@ Tool results always carry **both** a compact text block and structured content.
 
 - The text block is what actually reaches the model. Neither OpenAI nor Anthropic
   surfaces a tool's `outputSchema` to the model, and OpenAI's own guidance for MCP
-  server authors is to mirror structured content into the text content array "for
-  compatibility".
+  server authors says to include the structured value in the text content array "for
+  compatibility". This server deliberately renders that block **human-readably** rather
+  than as a JSON-encoded copy of `structuredContent`: a search returns `"[1] Title"`,
+  `"URL: …"` and `"Sources: …"`, and a page returns a titled text body. The text block is
+  what the model reads, so a raw JSON dump would spend context on syntax it does not use;
+  `StdioServerTests` asserts that raw JSON is **not** present. A host that wants the
+  structured value reads `structuredContent`, which is emitted alongside it.
 - Structured content is emitted for clients that read it, and it conforms to the
   advertised `outputSchema` exactly: every declared property is present, with explicit
   `null` for absent values, so a closed schema validates.

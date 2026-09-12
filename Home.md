@@ -13,9 +13,9 @@ clients reliable public-web search and page fetching over stdio.
 | Language | Swift 6.3.3, strict concurrency (language mode 6) |
 | Transport | MCP over stdio (default) and Streamable HTTP (opt-in) |
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
-| Search adapters | 9, plus Jina for page extraction |
+| Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 287, no network required |
+| Tests | 309 (6 of them opt-in live tests, skipped without a real `TAVILY_API_KEY`) |
 | License | MIT |
 
 ---
@@ -36,7 +36,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | 13 open issues, observations, decisions, known limitations |
+| **[Project Tracker](Project-Tracker)** | 6 open issues, observations, decisions, known limitations |
 
 ---
 
@@ -45,8 +45,8 @@ clients reliable public-web search and page fetching over stdio.
 ### Design commitments
 
 1. **API-first.** Supported JSON APIs and self-hosted SearXNG come first. HTML scrapers
-   are opt-in, rate limited and discounted during fusion, because their markup is not a
-   contract.
+   are opt-in and rate limited, because their markup is not a contract. They are **not**
+   down-weighted during fusion: `scraperWeight` is 1.0 by deliberate design.
 2. **One vendor outage never fails a search.** Failures fail over; only a total failure
    is returned as an error.
 3. **Rank fusion, never score comparison.** A Tavily score of 0.87 and an Exa score of
@@ -98,5 +98,8 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-CI is green. Current work, open tasks and known limitations are tracked on the
+The run for the latest `main` was **queued for a `macos-26` runner** when this page was
+last updated, so CI is expected to go green but is not yet verified green for that
+commit. The stale smoke-test assertion that had kept CI red since `web_answer` landed is
+fixed. Current work, open tasks and known limitations are tracked on the
 **[Project Tracker](Project-Tracker)**, which is updated after every push.

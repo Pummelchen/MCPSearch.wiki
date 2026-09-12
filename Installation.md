@@ -13,12 +13,15 @@
 | Xcode | 26.x | Provides the Swift 6.3 toolchain |
 | Python 3 | any | Only for the optional end-to-end smoke test |
 
-There is no runtime dependency on Node or Python. The build fetches two pinned
+There is no runtime dependency on Node or Python. The build fetches three pinned
 dependencies:
 
 - [`modelcontextprotocol/swift-sdk`](https://github.com/modelcontextprotocol/swift-sdk)
   `0.12.1` — exact pin
 - [`scinfu/SwiftSoup`](https://github.com/scinfu/SwiftSoup) `2.13.5` — exact pin
+- [`apple/swift-nio`](https://github.com/apple/swift-nio) `from: 2.65.0` — a version
+  range, not an exact pin. It backs the optional Streamable HTTP transport; the MCP SDK
+  already depends on it, so it adds nothing new to the resolved graph
 
 ## Build
 
@@ -36,7 +39,8 @@ swift build -c release --show-bin-path    # directory containing SwiftWebSearchM
 
 | Product | Kind | Purpose |
 | --- | --- | --- |
-| `SwiftWebSearchMCP` | executable | The MCP stdio server |
+| `SwiftWebSearchMCP` | executable | The MCP stdio/HTTP server |
+| `mcps-mon` | executable | The live provider and node dashboard — see [Monitor](Monitor) |
 | `WebSearchCore` | library | Search, fetch and reliability logic, with no MCP coupling |
 
 ## Credentials
@@ -111,12 +115,16 @@ MCP endpoint at `/mcp` plus a plain `GET /health` liveness probe.
 | `--help` | — | Print usage |
 
 `--port`, `--host` and `--http-path` imply the HTTP transport, so `--transport http` is
-not required alongside them. Invalid arguments exit with status 2 and print usage rather
-than silently starting the wrong transport.
+not required alongside them. Combining any of them with an explicit `--transport stdio`
+is rejected as a **conflict**: stdio has no host, port or path, so one of the two requests
+is a mistake. The order of arguments therefore cannot decide which transport is served.
+Invalid arguments exit with status 2 and print usage rather than silently starting the
+wrong transport.
 
-> The HTTP transport binds loopback only unless you pass `--host`, and it has **no
-> authentication**. Put a TLS-terminating reverse proxy in front before exposing it;
-> both vendors require an `https://` connector URL. See **[Security](Security)**.
+> The HTTP transport binds loopback only unless you pass `--host`, logs a warning when
+> the bind address is not loopback, and has **no authentication**. Put a TLS-terminating
+> reverse proxy in front before exposing it; both vendors require an `https://` connector
+> URL. See **[Security](Security)**.
 
 See **[Compatibility](Compatibility)** for client-specific configuration.
 
@@ -130,6 +138,10 @@ directly through `SEARXNG_BASE_URL`.
 docker compose -f deploy/docker-compose.yml up -d
 export SEARXNG_BASE_URL=http://127.0.0.1:8888
 ```
+
+The compose file pins the SearXNG image by **digest** (not `latest`) and publishes it on
+`127.0.0.1:8888` only, so the local instance is loopback-only by default. See
+**[Self-Hosting](Self-Hosting)** for the cluster and what the pin costs.
 
 Then verify it, rather than assuming it works:
 

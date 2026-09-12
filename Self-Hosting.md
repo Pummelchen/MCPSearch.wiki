@@ -4,12 +4,13 @@
 
 ## What is deployed
 
-Five SearXNG instances, one per machine, all reachable over Tailscale and all
-answering the JSON API. Each reads Google CSE and Brave without any vendor account.
+Five SearXNG instances, one per machine, all answering the JSON API. The four cluster
+nodes are reachable over Tailscale; this Mac's instance is loopback-only. Each reads
+Google CSE and Brave without any vendor account.
 
 | Instance | Address | Container |
 | --- | --- | --- |
-| this Mac | `http://127.0.0.1:8888` | `mcps-searxng` |
+| this Mac | `http://127.0.0.1:8888` (loopback only) | `mcps-searxng` |
 | node1 | `http://100.66.125.48:8888` | `mcps-searxng` |
 | node2 | `http://100.97.158.87:8888` | `mcps-searxng` |
 | node3 | `http://100.114.69.128:8888` | `mcps-searxng` |
@@ -20,6 +21,15 @@ Point the server at any one of them:
 ```bash
 export SEARXNG_BASE_URL=http://100.66.125.48:8888
 ```
+
+### The image is pinned by digest
+
+Both `deploy/docker-compose.yml` and `deploy/provision-node.sh` pin
+`searxng/searxng@sha256:e084201aa606fafce2151c8dc2844c9c3309025e90fbe7163b4f5e5183e474f0`
+instead of `latest`. It is the **linux/arm64** image that is actually running and
+answering JSON on this cluster (Apple Silicon nodes), so the compose file is arm64-only on
+purpose; upstream `latest` had already moved to a different digest. To update: pull the new
+tag, exercise it, then replace the digest in both files.
 
 ## Provisioning a node
 
@@ -32,9 +42,41 @@ ssh node1@node1.local 'SUDO_PASSWORD=... bash -s' < deploy/provision-node.sh
 The script is idempotent: re-running it converges rather than duplicating. It installs
 Homebrew if absent, Colima, the docker CLI, the instance, and registers start-at-login.
 
-**Docker Desktop is deliberately not used.** It requires a GUI session, and these are
-headless Mac Minis. Colima is a headless docker-compatible runtime; the VM is sized to
-2 CPU / 2 GB so it fits on an 8 GB machine.
+It also **validates a new image in a canary container** on a spare loopback port before
+touching the running one: only once the canary answers `format=json` is the live container
+replaced, so a bad pull or an incompatible image cannot leave the node serving nothing. It
+generates a per-node secret key so the tracked placeholder is never what signs a running
+instance, and it reports the Tailscale address, a LAN fallback, or neither — never a
+hostname printed as if it were a URL.
+
+**Docker Desktop is deliberately not used** on the cluster nodes. It requires a GUI
+session, and these are headless Mac Minis. Colima is a headless docker-compatible
+runtime; the VM is sized to 2 CPU / 2 GB so it fits on an 8 GB machine.
+
+### The instance on this Mac
+
+This machine is different: it has a GUI and uses Docker Desktop. Its local SearXNG is
+created from `deploy/docker-compose.yml` (not a hand-run `docker run`), which publishes it
+on `127.0.0.1:8888` **only**. It was previously published on `0.0.0.0:8888` and was
+reachable from the LAN despite being unauthenticated; recreating it from compose fixed
+that. Verified: HTTP 200 from loopback, HTTP 000 from the machine's LAN address. It runs
+the pinned digest above.
+
+Docker Desktop's own auto-start **cannot** be used on this machine: its settings carry
+`AutoStart: false` with `AutoStartError: "option disabled because operation is not
+permitted when registering app service"`, so macOS refuses to register Docker's app
+service. A user LaunchAgent is installed instead —
+`~/Library/LaunchAgents/com.mcpsearch.docker-autostart.plist`, label
+`com.mcpsearch.docker-autostart` — which runs `/usr/bin/open -a /Applications/Docker.app`
+at login with `RunAtLoad`. It is installed and loaded; it has **not** been tested through
+a reboot.
+
+To remove it:
+
+```bash
+launchctl bootout gui/$(id -u)/com.mcpsearch.docker-autostart
+rm ~/Library/LaunchAgents/com.mcpsearch.docker-autostart.plist
+```
 
 ### Four traps, each of which presents as something else
 

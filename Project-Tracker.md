@@ -7,13 +7,14 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `41d5693`. Suite at **287 tests**, clean build
-warning-free. The wiki revision is deliberately no longer inlined here: a page cannot name
-the commit that contains it, and the previous pointer was one commit stale every time.
-Last work: added grounded answer synthesis (`web_answer`) after measuring why the model
-cannot be a search provider.
-Housekeeping pass: local build artifacts and stale refs cleaned, the **CI status below
-corrected** (it was wrong), and the action plan recorded. No product code changed.
+**Last updated:** implementation `b3b66fc` on `main`. Suite at **309 tests** (6 of them
+opt-in live tests), clean build warning-free. The wiki revision is deliberately no longer
+inlined here: a page cannot name the commit that contains it, and the previous pointer was
+one commit stale every time. Last work: the correctness pass after `web_answer` — the SSRF
+embedded-IPv4 hole, error attribution, local-throttle recovery, fan-out refill, per-result
+engine attribution, the dead Jina provider and capability declarations, the removal of the
+inert connect-timeout setting, and the transport-flag conflict. Documentation was
+reconciled with the code in the same pass; see [Recently resolved](#recently-resolved).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -28,65 +29,22 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 
 | Area | State |
 | --- | --- |
-| MCP server (stdio) | Working; 287 hermetic tests plus live verification against Tavily and DeepSeek |
-| HTTP transport | Working; loopback by default, **no auth and no TLS** |
+| MCP server (stdio) | Working; 309 hermetic tests plus live verification against Tavily and DeepSeek |
+| HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7) |
 | Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
-| Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy |
+| Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
-| Monitor | `mcps-mon` working; provider probing is opt-in for cost reasons |
-| CI | **Red at `41d5693`**: step 8 (stdio smoke) fails, so the HTTP smoke and the hermeticity re-run have not executed since `web_answer` landed (ISSUE-14) |
+| Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
+| SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
+| CI | **Green pending the current run.** CI was red at `41d5693` on the stale smoke-test tool list (ISSUE-14), fixed by `de63b81`. The interim run for `e60203e` was cancelled by `cancel-in-progress`, and the run for `b3b66fc` was still queued for a `macos-26` runner when this page was checked, so no completed green run has been observed for the corrected suite |
 
 ---
 
 ## Open issues
 
-Ordered by how likely each is to bite. `ID` is stable for reference in commits.
-
-### ISSUE-1 — Local rate limits are too aggressive for a single-provider setup
-
-**Severity:** high for anyone running one provider · **Area:** reliability
-
-Measured: DuckDuckGo alone failed **41 of 50 queries** once its throttle was reached. The
-local token bucket allows roughly one query per 10s and refuses rather than waiting, and
-with no other provider configured that refusal becomes a hard error. The same run with a
-second provider produced 241 results and one error.
-
-**Action:** either let the limiter back off *within* a search's wall-clock budget, or
-return a clear "throttled, retry in Ns" per query instead of an error.
-
-### ISSUE-2 — A skipped provider wastes a fan-out slot
-
-**Severity:** medium · **Area:** provider selection
-
-`balanced` picks the two highest-ranked providers. If one is skipped by its breaker or
-limiter the slot is wasted, even though a third provider was eligible and free. Measured:
-DuckDuckGo contributed **0 of 50** queries in a balanced soak because Tavily and Parallel
-outranked it, so the free provider that matched Tavily on quality was never consulted.
-
-**Action:** refill from the remaining candidates when a selected provider is skipped.
-
-### ISSUE-3 — Per-result upstream-engine attribution is missing
-
-**Severity:** medium · **Area:** fusion correctness
-
-The aggregator duplication discount relies on the upstream engines a provider reports
-**for the whole response**. SearXNG exposes per-result `engine`/`engines`, which the
-adapter currently uses only for provenance metadata. Without per-result attribution the
-discount cannot be exact.
-
-**Action:** carry an optional upstream-engine list on `SearchResult`, populate it from
-the SearXNG adapter, and fold same-family contributions during clustering.
-
-### ISSUE-4 — `web_open` duplicates the page title
-
-**Severity:** low-medium · **Area:** payload size
-
-`openText` writes a synthesised `# Title` heading followed by `result.text`, and a page
-body usually begins with that same title, so it appears twice. Confirmed by inspection of
-`Sources/SwiftWebSearchMCP/ToolSchemas.swift`; not yet measured on a live page.
-
-**Action:** drop the leading heading from the body when it duplicates the title, or omit
-the synthesised heading when the document already starts with one.
+Ordered by how likely each is to bite. `ID` is stable for reference in commits. Resolved
+IDs (1–4, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
+retains them so a task and its commit message stay traceable.
 
 ### ISSUE-5 — Adapter test coverage is uneven
 
@@ -94,11 +52,12 @@ the synthesised heading when the document already starts with one.
 
 `ProviderContractTests` covers Tavily, Brave, Mojeek, Exa, SearXNG and DuckDuckGo.
 **Startpage** has only configuration and parsing coverage; **Open Web Search**,
-**Parallel Search MCP** and **Jina Search** have no adapter tests at all.
+**Parallel Search MCP** and the **Jina Reader fetch fallback** have no adapter tests at
+all. There is no longer a `JinaSearchProvider` to test: Jina is extraction-only.
 `LiveProviderTests` exercises **Tavily only**, because it is the only key available, so
 every other adapter is verified against stubs and documentation rather than live.
 
-**Action:** add contract tests for the four uncovered adapters, and live tests as keys
+**Action:** add contract tests for the uncovered adapters, and live tests as keys
 become available.
 
 ### ISSUE-6 — No end-to-end test against a real vendor client
@@ -117,23 +76,15 @@ Anthropic MCP client.
 
 **Severity:** high if exposed · **Area:** security
 
-By design for now: it binds `127.0.0.1`, warns when it does not, and expects a
-TLS-terminating reverse proxy. Both vendors prefer OAuth for remote servers, and the
-no-auth path is only appropriate behind a proxy.
+**Decided, and kept open as an accepted limitation:** there is **no built-in
+authentication and no TLS**. Loopback (`127.0.0.1`) is the default bind, a non-loopback
+bind logs a warning and is unauthenticated **by design, not by oversight**, and the only
+supported exposed deployment is behind a TLS-terminating reverse proxy, which can also do
+authentication. Bearer-token auth in the server is deliberately out of scope. Both vendors
+require an `https://` connector URL, so a proxy is needed for them in any case.
 
-**Action:** decide whether to implement bearer-token auth, or document the reverse-proxy
-requirement as the only supported deployment.
-
-### ISSUE-8 — This Mac's SearXNG does not start at login
-
-**Severity:** low · **Area:** deployment
-
-The container has `--restart unless-stopped`, but that only helps once the Docker daemon
-is running — and on this machine the daemon is not registered to start at login, unlike
-the cluster nodes, where `deploy/provision-node.sh` registers Colima as a service. After
-a reboot the Mac's instance stays down until Docker is started by hand.
-
-**Action:** register the daemon for login on this machine too, or note it as expected.
+**Action:** none until the deployment shape changes; the reverse-proxy requirement is the
+supported answer.
 
 ### ISSUE-9 — The cluster cannot supply independent public IPs, and the block is DNS-based anyway
 
@@ -203,139 +154,18 @@ therefore a genuinely different machine state, not a naming mistake.
 or the public key installed. Until then node5 stays out of the cluster; the other four and
 the Mac do not depend on it.
 
-### ISSUE-11 — The SearXNG image is not pinned
-
-**Severity:** low · **Area:** reproducibility
-
-`deploy/docker-compose.yml` uses `searxng/searxng:latest`. A rebuild can silently pick up
-a different version, and SearXNG changes engine definitions frequently — exactly the kind
-of change that alters which engines work. The pulled image already has a digest recorded.
-
-**Action:** pin to that digest.
-
-### ISSUE-12 — Provider failures leak `URLError` descriptions
-
-**Severity:** low · **Area:** security hygiene
-
-`HTTPError.from` uses `urlError.localizedDescription`, and that string reaches
-`ProviderFailure.message`, which `web_search_status` and `providers_failed` display.
-Darwin descriptions do not normally include the URL, and Mojeek's key travels in a query
-string, so a credential could in principle appear in a diagnostic. No leak has been
-observed.
-
-**Action:** replace the platform description with a curated reason string.
-
 ### ISSUE-13 — CI depends on macOS runner availability
 
 **Severity:** low · **Area:** process
 
 Runs have queued for 15+ minutes and been superseded by the `cancel-in-progress`
-concurrency group. This is capacity, not code: every run that obtained a runner passed.
-It is recorded because "the check did not run" must not be mistaken for "the check
-failed".
+concurrency group. This is capacity, not code: every run that obtained a runner passed
+until `41d5693`. It is recorded because "the check did not run" must not be mistaken for
+"the check failed".
 
-**Action:** none; note it when reporting CI status. The claim that every run which
-obtained a runner passed held until `41d5693`, which failed on a stale assertion — that is
-ISSUE-14, not capacity.
-
----
-
-### ISSUE-14 — The stdio smoke test is stale, so CI has been red since `web_answer`
-
-**Severity:** blocking · **Area:** process / CI
-
-`scripts/mcp_smoke.py:53` still asserts the three-tool set (`web_search`, `web_open`,
-`web_search_status`) and compares for equality at `:182-183`, while `MCPServerFactory`
-registers **four** tools (`Sources/SwiftWebSearchMCP/MCPServer.swift:34-114`; the count is
-logged as `4` at `:131`). The module docstring at `:6-7` repeats "three documented tools".
-`git log -- scripts/mcp_smoke.py` ends at `f4f452c`, before `web_answer` landed.
-
-Measured on CI run `34668664152` for `41d5693`: steps 4-7 (build debug, test, build
-release) pass; step 8 fails with `expected tools ['web_open','web_search',
-'web_search_status'], got ['web_answer','web_open','web_search','web_search_status']`.
-The HTTP half of step 8 and the whole hermeticity re-run in step 9 have therefore **never
-run green** since `web_answer` landed.
-
-The Swift suite asserts the four tools correctly, so the script is the only duplicated
-copy of the list. A stale local `.build` (executables 05:57/05:59 against 09:37 sources)
-makes a local run of the script falsely pass, which is how this survived review.
-
-**Action:** correct the constant and the docstring, re-run both smoke modes against a
-fresh build, and remove the duplication so the list cannot drift again (tasks 1-3).
-
-### ISSUE-15 — `web_open` SSRF: IPv4-mapped IPv6 literals bypass the address classifier
-
-**Severity:** high (security) · **Area:** security
-
-`IPAddress.isLoopback`/`isPrivate`/`isLinkLocal`/`isCloudMetadata`/`isReserved`
-(`Sources/WebSearchCore/Fetch/URLPolicy.swift:266-296`) classify `::1`, `fc00::/7`,
-`fe80::/10`, `ff00::/8`, `2001:db8::/32` and `fd00:ec2::254` — but not IPv4-mapped IPv6.
-`isIPLiteral()` is only "contains `:`", and `IPAddress()` parses with
-`inet_pton(AF_INET6)`, so `::ffff:a.b.c.d` is treated as an ordinary public literal and
-`validate(_:)` returns **allow** with no resolution stage (`:110-115`, `:138`).
-
-Reproduced on this machine, not merely read:
-
-- `URL(string: "http://[::ffff:127.0.0.1]:8765/")!.host()` returns `::ffff:127.0.0.1`
-  (brackets stripped, so the IP-literal path is taken rather than the unparseable-literal
-  denial).
-- Against a throwaway loopback listener, `curl http://[::ffff:127.0.0.1]:8765/` returned
-  **HTTP 200**.
-
-So `web_open` will fetch mapped loopback, and by the same gap mapped RFC 1918 and mapped
-link-local/metadata addresses (`http://[::ffff:169.254.169.254]/`) wherever such a service
-is present. `SEARCH_ALLOW_PRIVATE_NETWORK=false` does not prevent it, and no `::ffff:`
-case exists in `URLPolicyTests` (which does cover `[::1]`, `[fe80::1]`, `[fc00::1]`,
-`[fd00::ec2::254]`).
-
-**Action:** normalise embedded-IPv4 forms before classification — v4-mapped, NAT64
-`64:ff9b::/96`, 6to4 `2002::/16`, Teredo `2001::/32` — add the negative matrix, and decide
-the separate DNS-rebinding question (tasks 4-6).
-
-### ISSUE-16 — `mcps-mon` spends provider credits without `--probe`
-
-**Severity:** high (cost) · **Area:** monitor / deployment
-
-`Sources/MCPSMonitor/main.swift:330-334`:
-
-```swift
-let shouldProbeProviders =
-    !probedProviders.isEmpty == false      // i.e. probedProviders.isEmpty
-    || options.probeProviders
-    || forceProbeProviders
-    || cycle % 6 == 0                      // every 6th refresh, unconditionally
-```
-
-The unconditional term issues **real per-adapter searches** on cycles 6, 12, 18, … — about
-one credit per minute per configured keyed provider at the default 10s interval — although
-the README, the Monitor page and the tool's own option text describe free mode as "node
-health only — free, no provider credits", and the 60s floor that protects a metered tier is
-applied only when `options.probeProviders` is set (`:186-199`). The comment directly above
-the expression states the opposite intent ("then only when asked").
-
-**Action:** drop or gate the unconditional term, simplify the expression, and add a test
-that a non-probe refresh performs zero provider searches (task 9).
-
-### ISSUE-17 — Misattributed and misclassified tool errors
-
-**Severity:** medium · **Area:** error reporting
-
-Two independent defects with one effect: the caller is told the wrong thing.
-
-**(a)** `Sources/WebSearchCore/Fetch/DirectHTTPFetcher.swift:108-111` throws
-   `SearchError.networkFailure(.tavily, "upstream returned HTTP …")` for any non-2xx page
-   fetch, although `SearchError.fetchFailed` exists precisely because `web_open`
-   "previously surfaced as 'Tavily timed out' for unrelated hosts"
-   (`SearchError.swift:40-44`).
-**(b)** `FailureCategory.isLocalSkip` includes `.rateLimited` and `.authentication`
-   (`SearchRequest.swift:187-192`), but upstream 429/401 map to exactly those categories
-   (`HTTPStatusMapper.swift:23-31`), so a search in which every provider answered 429 or
-   401 is reported as `temporarilyUnavailable` ("nothing was attempted") instead of
-   `providersFailed` with the real per-provider reasons
-   (`SearchOrchestrator.swift:149-155`).
-
-**Action:** use `fetchFailed` for page fetches, separate "skipped locally" from "answered
-with an error", and test both (tasks 7-8).
+**Action:** none; note it when reporting CI status. The one failure at `41d5693` was
+ISSUE-14 (a stale smoke-test assertion), not capacity, and it is now fixed. The current
+run is again queued rather than failed.
 
 ---
 
@@ -360,79 +190,128 @@ Dependencies, merges and deliberate exclusions are recorded in the
     2026-09-13: 15 dataless files under `.build` while `Sources/` and `Package.swift`
     read normally. Every remaining task needs this loop. *Done when:* `swift build
     --build-tests` and the hermetic `swift test` complete on this machine, with the build
-    directory either outside Dropbox (`--scratch-path`) or held offline.
-1. **Fix the stale smoke-test tool list.** `scripts/mcp_smoke.py:53` and the docstring at
-   `:6-7` must expect four tools. *Done when:* both smoke modes pass locally against a fresh
-   release build and CI is green at the new HEAD, including the previously unreachable steps.
+    directory either outside Dropbox (`--scratch-path`) or held offline. **Done:** the
+    verified loop is `--scratch-path ~/Library/Caches/MCPSearch/scratch`, and `.build` is
+    now marked `com.dropbox.ignored` with zero dataless files under it. A plain in-tree
+    build still stalls in `swift-frontend`/`fileproviderd` here, so the scratch path is the
+    documented local workaround. See [Testing](Testing).
+1. **Fix the stale smoke-test tool list.** `scripts/mcp_smoke.py` must require the four
+   documented tools. *Done when:* both smoke modes pass locally against a fresh release
+   build and CI is green at the new HEAD, including the previously unreachable steps.
+   **Done (`de63b81`):** both modes pass locally; CI confirmation is the pending run.
 2. **Stop duplicating the tool list.** Keep the authoritative assertion in
    `StdioServerTests`/`SchemaCompatibilityTests`; have the Python script require the four
    documented tools and their schemas rather than owning an exhaustive set. *Done when:*
    adding a throwaway tool to the server breaks exactly one layer, not two.
+   **Done (`de63b81`):** `REQUIRED_TOOLS` is a presence check and extra tools are printed,
+   not failed.
 3. **Refresh the local build artifacts.** The local executables predate `web_answer`, so a
    local smoke run can falsely pass. *Done when:* local binaries postdate the sources and
    `mcp_smoke.py` and `soak.py --queries 1` both run against them.
+   **Done (`de63b81`):** both smoke modes were run against a fresh scratch-path release
+   build.
 
 ### P1 — Security
 
 4. **Fix the embedded-IPv4 SSRF bypass** (ISSUE-15): normalise v4-mapped, NAT64, 6to4 and
    Teredo forms before classification. *Done when:* `http://[::ffff:127.0.0.1]/` is denied
-   by a test, and no embedded form reaches `allow`.
+   by a test, and no embedded form reaches `allow`. **Done (`eb4c52a`).**
 5. **Decide the DNS-rebinding TOCTOU:** either pin the validated address for the connection
    or record it as an accepted limitation with measured evidence in Security and here.
    *Done when:* the behaviour is deliberate and documented, not incidental.
+   **Done:** recorded as an accepted limitation — `URLSession` cannot bind the validated
+   address without breaking TLS hostname validation, the window is one DNS TTL, and every
+   redirect hop is re-validated. See [Security](Security) and
+   [Known limitations](#known-limitations).
 6. **Extend `URLPolicyTests`** with the embedded-IPv4 negative matrix and the
    `SEARCH_ALLOW_PRIVATE_NETWORK` boundary. *Done when:* the matrix covers every form the
-   fix normalises.
+   fix normalises. **Done (`eb4c52a`).**
 7. **Fix `web_open` error attribution** (ISSUE-17.1): report `fetchFailed`, never a Tavily
    network failure. *Done when:* a test asserts a non-2xx page fetch names no provider.
+   **Done (`73a5ac0`):** `FetchBehaviorTests` covers it against a real socket.
 8. **Separate local skips from upstream errors** (ISSUE-17.2). *Done when:* all-providers-429
    yields `providersFailed` with the real categories, and all-locally-skipped still yields
-   `temporarilyUnavailable`.
+   `temporarilyUnavailable`. **Done (`d41becd`):** the decision now counts authorised
+   requests rather than inferring from failure categories, and providers still in flight at
+   the deadline count as attempted.
 9. **Stop `mcps-mon` probing without `--probe`** (ISSUE-16). *Done when:* a non-probe refresh
    performs zero provider searches, asserted by a test, and the docs match.
+   **Done (`3187ea0`):** the unconditional `cycle % 6` term is gone; providers are probed
+   once on the first frame and thereafter only on `--probe`/`p`, asserted by a test. Free
+   mode is free after the first frame, which costs one credit per configured keyed provider.
 10. **Curate provider failure messages** (ISSUE-12): replace `urlError.localizedDescription`
     so a key in a query string can never reach `web_search_status`. *Done when:* a
-    Mojeek-shaped failure carries no URL.
+    Mojeek-shaped failure carries no URL. **Done (`0edc66b`).**
 
 ### P2 — Service behaviour
 
 11. **Make health registration deterministic:** no fire-and-forget `Task` for
     `health.register`, so an early request cannot bypass breaker and limiter. *Done when:*
     a test proves the limiter applies to the first request after construction.
+    **Done (`2c9be10`):** registrations are applied in `ProviderHealth`'s initializer before
+    the pipeline is returned.
 12. **Serialise breaker transitions** so concurrent searches cannot apply a failure before
     an earlier success. *Done when:* ordering is asserted under concurrent load.
+    **Done (`2c9be10`):** breaker updates are awaited so their order matches the searches.
 13. **Stop the mode deadline from opening breakers:** deadline cancellation is not a
     provider failure. *Done when:* three budget-expired searches leave every breaker closed.
+    **Done (`2c9be10`):** the deadline is still counted and shown by `web_search_status`
+    but no longer reaches the breaker; a genuinely slow provider still fails its own request
+    timeout, which does count.
 14. **`SEARCH_CONNECT_TIMEOUT_MS`: make it real or remove it** from the code, `example.env`
-    and the wiki. *Done when:* the variable either has an observable effect or no longer exists.
+    and the wiki. *Done when:* the variable either has an observable effect or no longer
+    exists. **Done (`4ef1888`):** removed. The transport has no connect-only deadline, so
+    `SEARCH_REQUEST_TIMEOUT_MS` is what bounds a stalled connection.
 15. **Transport flags must not silently switch transports.** `--port`/`--host`/`--http-path`
     currently force HTTP order-dependently. *Done when:* conflicting flags fail loudly or the
-    override is documented and tested.
+    override is documented and tested. **Done (`4ef1888`):** HTTP settings are collected and
+    applied after parsing, so argument order cannot decide the transport, and combining one
+    with an explicit `--transport stdio` is rejected as a conflict.
 16. **Rate limiting that does not turn into a hard error** (ISSUE-1): back off inside the
     search budget, or return a clear "throttled, retry in Ns". *Done when:* the measured
-    single-provider failure mode is gone.
+    single-provider failure mode is gone. **Done (`569e6d3`):** one last-resort pass waits
+    out an affordable throttle (max 6 s and half the remaining budget) when the alternative
+    is an empty result; the first pass still denies rather than waits.
 17. **Refill a wasted fan-out slot** (ISSUE-2) when a selected provider is skipped.
     *Done when:* a balanced soak shows the free provider participating.
+    **Done (`f393947`):** refills come from the same preference order; an upstream failure
+    is never replaced.
 18. **Per-result upstream-engine attribution** (ISSUE-3) so the aggregator discount is exact.
     *Done when:* `SearchResult` carries the engines and clustering folds same-family votes.
+    **Done (`e1359c0`, `b3b66fc`):** `SearchResult.upstreamEngines` is populated by the
+    SearXNG adapter, and a resold page is attributed to the index it came from so it does
+    not look independently corroborated across two families.
 19. **Stop `web_open` duplicating the page title** (ISSUE-4). *Done when:* a titled page
-    renders its title once.
+    renders its title once. **Done (`f393947`):** the synthesised heading is omitted when
+    the body already opens with the title, asserted on `FetchResult`.
 
 ### P3 — Code quality
 
 20. **Decide `JinaSearchProvider`:** make it selectable or delete it with its key plumbing and
     hints. It is currently unreachable. *Done when:* no registered adapter is unselectable.
+    **Done (`e60203e`):** the adapter and the `ProviderID.jina` case are deleted. Jina is
+    extraction-only, and its reader failures are fetch-scoped.
 21. **Honour or delete `ProviderCapabilities`** — pagination is advertised by three adapters
     and sent by none. *Done when:* no advertised capability is a fiction.
+    **Done (`e60203e`):** deleted rather than left as a promise the code does not keep.
 22. **Exa content:** request `contents.text` or drop the dead `content: item.text` mapping.
+    **Done (`e60203e`):** the dead mapping and its snippet fallback are gone; requesting
+    full text stays a deliberate, priced decision.
 23. **Remove the remaining unreachable surface and no-ops:** `RankFusion.ClusterDiagnostics`,
     `HTMLDocument.canonicalURL`, `allProvidersFailed`, `notFoundIsEmpty`, `fusionWeight(_:)`,
     `ProviderHealth.reset`, `SearchCache.clear`, `Log.withLevel`, `isConfiguration`,
     `Data.truncatedPreview`, and the empty `if` in `SearchOrchestrator.swift:87`.
     *Done when:* the library has no dead public surface, or it is documented as API.
+    **Partly done (`a375ddd`):** each listed symbol was re-verified to have no caller and
+    removed. `RankFusion.ClusterDiagnostics` and `SearchError.allProvidersFailed` remain as
+    documented API rather than defects.
 24. **Port convention:** document or remove the SearXNG-8080 versus MCP-HTTP-8080 collision.
+    **Done (`e60203e`):** the compose file records why SearXNG is published on 8888 while the
+    MCP HTTP transport defaults to 8080.
 25. **Move the hardcoded Tailscale node addresses** out of production source into a
     documented default, and cover them with an assertion stronger than `contains(":8888")`.
+    **Partly done (`e60203e`):** the monitor's default node list is now asserted exactly, but
+    the addresses still live in `Sources/MCPSMonitor/main.swift`.
 
 ### P4 — Tests
 
@@ -441,7 +320,8 @@ Dependencies, merges and deliberate exclusions are recorded in the
     Tavily alone. *Done when:* dropping a 401 case from any adapter fails a test.
 27. **Cover the untested surfaces:** `HTTPMCPHost`/HTTP transport in Swift, a successful
     `web_open`, the direct-to-Jina fallback, `ProviderRegistry`, `ProviderHealth`, `NodeProbe`,
-    `ProviderProbe`, `SearchPipelineFactory`.
+    `ProviderProbe`, `SearchPipelineFactory`. **Partly done (`73a5ac0`):** `FetchBehaviorTests`
+    covers the direct fetch path, including a successful `web_open`; the rest remain open.
 28. **Make the 28 silent skips loud:** fail in CI when the executable is missing instead of
     skipping, and single-source the three environment scrub lists.
 29. **Remove or use the dead test helpers** (`assertNoCredentialLeak`, `ImmediateClock`).
@@ -457,29 +337,50 @@ Dependencies, merges and deliberate exclusions are recorded in the
 ### P5 — Documentation sync
 
 34. **Home and Security:** delete the false claim that scrapers are discounted or down-weighted
-    during fusion — `scraperWeight` is 1.0 by deliberate design.
+    during fusion — `scraperWeight` is 1.0 by deliberate design. **Done (this pass).**
 35. **Installation:** three dependencies, not two, and add `mcps-mon` to the product table.
+    **Done (this pass).**
 36. **Monitor and README:** document `--allow-expensive-probing`, the `--watch` alias and the
-    60s probe auto-raise.
+    60s probe auto-raise. **Done (this pass):** also corrected the Monitor page's claim that
+    free mode issues no provider searches at all.
 37. **Resolve the `config.env` contradiction:** implement the executable-relative fallback or
     correct `AppConfiguration.load`'s doc comment and `example.env`. The Configuration page is
-    already accurate; the promise of a fallback is not kept anywhere.
+    already accurate; the promise of a fallback is not kept anywhere. **Still open; the wiki
+    was deliberately left correct and the fallback claim was not added.**
 38. **Fix stale code comments:** `ToolHandlers.swift:5` ("three tools"), `main.swift:11`,
     `DuckDuckGoProvider.swift:10` (scraper down-weighting), `deploy/docker-compose.yml:7-9`.
+    **Still open** (`Sources/` was out of scope for this documentation pass).
 39. **README and docs drift:** the no-key route count, the Parallel and DuckDuckGo figures
     (upstream tiers, not our limiters), and the OpenAI report's requirement for a JSON copy of
-    `structuredContent` against the deliberate human-readable rendering.
+    `structuredContent` against the deliberate human-readable rendering. **Partly done (this
+    pass):** the no-key route count is corrected to four, and the OpenAI report now specifies a
+    human-readable text block instead of a JSON mirror. The Parallel and DuckDuckGo figures in
+    the README are unchanged.
 
 ### P6 — Operator decisions
 
 40. **ISSUE-7:** decide bearer-token auth versus reverse-proxy-only for the HTTP transport.
-41. **ISSUE-11:** pin the SearXNG image digest.
-42. **ISSUE-8:** register the container daemon for login on this Mac.
+    **Done:** decision recorded — no built-in authentication; loopback is the default; a
+    non-loopback bind warns; a TLS-terminating reverse proxy is the only supported exposed
+    deployment, and bearer-token auth is deliberately out of scope. ISSUE-7 stays open as an
+    accepted limitation. See [Security](Security).
+41. **ISSUE-11:** pin the SearXNG image digest. **Done (`7e0a3eb`):** pinned in both
+    `deploy/docker-compose.yml` and `deploy/provision-node.sh`.
+42. **ISSUE-8:** register the container daemon for login on this Mac. **Done:** Docker
+    Desktop's own auto-start cannot be used here (`AutoStart: false`, app-service
+    registration refused by macOS), so a user LaunchAgent
+    `com.mcpsearch.docker-autostart` runs `/usr/bin/open -a /Applications/Docker.app` at
+    login. Installed and loaded; not yet tested through a reboot. Removal steps are in
+    [Self-Hosting](Self-Hosting).
 43. **SearXNG posture:** replace the placeholder `secret_key`, decide `limiter: false`, and
-    decide the node bind address (all interfaces versus Tailscale only).
+    decide the node bind address (all interfaces versus Tailscale only). **Done (`7e0a3eb`,
+    this pass):** `provision-node.sh` generates a per-node secret key and documents
+    `limiter: false` plus the LAN bind; the Mac's compose instance is loopback-only.
 44. **`provision-node.sh`:** verify the replacement before removing the running container,
     check for `python3` and `curl`, and stop advertising a fallback address when Tailscale is
-    absent.
+    absent. **Done (`7e0a3eb`):** a canary container must answer JSON before the running one
+    is replaced, required tools are checked, and the script reports Tailscale, a LAN fallback,
+    or neither.
 45. **ISSUE-10 (blocked):** node5 needs the correct account, a password reset or the public key.
 46. **ISSUE-6 (blocked):** complete one real OpenAI or Anthropic MCP handshake through a tunnel.
 
@@ -504,9 +405,20 @@ Reviewed as a whole after it was written.
 - **Blocked, not neglected:** 45 and 46 need facts or accounts only the operator has; task 33's
   scheduled live job needs CI secrets, and there are none configured; ISSUE-5's live coverage
   for adapters without keys cannot be written until keys exist.
-- **Corrections made in this pass.** The status table said CI was green and it is not; ISSUE-13
-  said every run that obtained a runner passed, which stopped being true at `41d5693`; the
-  self-referential wiki SHA was removed because no page can name its own commit.
+- **Corrections made when the plan was written.** The status table said CI was green and it
+  is not; ISSUE-13 said every run that obtained a runner passed, which stopped being true at
+  `41d5693`; the self-referential wiki SHA was removed because no page can name its own commit.
+- **Completed in the 17-commit pass after `web_answer`.** Tasks 1–22, 24, 27 (partly),
+  34–36, 39 (partly), 40–44 and 47 are code-complete, each naming the commit that finished
+  it. Tasks 23, 25, 27 and 39 are partly done and the remainder is stated on the task.
+  `**Done**` here means verified by a local scratch-path build, the 309-test hermetic suite
+  and both smoke modes; the run that proves them on CI was still queued when this was
+  written, so it is code-complete rather than CI-confirmed.
+- **Corrected in this documentation pass.** ISSUE-4 had already been fixed by the code but
+  was still listed open, so it moved to the audit trail; ISSUE-14–17 were resolved and
+  removed from the open list; ISSUE-13's blanket "every run passed" was narrowed to the one
+  real failure at `41d5693`, now fixed; the test count, implementation pointer and CI status
+  were brought up to date.
 - **Evidence standard.** Every new issue cites a file and line or a measured run. ISSUE-15 was
   additionally reproduced end to end on this machine rather than inferred from reading.
 
@@ -631,6 +543,14 @@ both. A SearXNG engine failing therefore does **not** mean the network is at fau
 - `mcps-mon --probe` costs one credit per keyed provider per refresh. A 10s interval
   would spend ~360 credits/hour and exhaust a 1000-credit month in under three hours,
   which is why a 60s floor now applies.
+- **Without `--probe`, the dashboard still probes providers once on its first frame** — one
+  credit per configured keyed provider — and then never again; the recurring loop is free.
+  It used to probe every sixth refresh unconditionally, roughly one credit per minute per
+  keyed provider, while the docs called free mode free (ISSUE-16).
+- The Mac's local instance is now created from `deploy/docker-compose.yml` and is
+  **loopback-only** on `127.0.0.1:8888`, running the pinned digest. It had been published on
+  `0.0.0.0:8888` and was reachable from the LAN despite being unauthenticated; recreating it
+  from compose fixed that. Verified: HTTP 200 from loopback, HTTP 000 from the LAN address.
 
 ### Tooling traps worth remembering
 
@@ -647,6 +567,8 @@ Each of these presented as something else during the node rollout:
 | `dig` returns `rpz.biznet.` for a public hostname | The ISP blocks that name by DNS policy, and it answers the same for 8.8.8.8 and 1.1.1.1, so changing the resolver does not help |
 | A domain resolves and answers `curl` from the host, but not from inside a container | Check whether the failure is the resolver or the request shape before blaming the container network |
 | `swift build` sits at 0% CPU forever with no compiler child processes | `.build` lives inside Dropbox, which evicted its state files: `build.db` and `debug.yaml` carry the `compressed,dataless` flag, and llbuild blocks in `mmap()` waiting for a file the provider never materialises. 15 files under `.build` were dataless when measured, while `Sources/` was fine. Build to a scratch path outside Dropbox, or make the folder available offline |
+| A plain in-tree `swift build` still stalls after `.build` is cleaned and marked `com.dropbox.ignored`, with zero dataless files | `swift-frontend` blocks in `pread` at 0% CPU while `fileproviderd` saturates a core. The verified local workaround is `--scratch-path ~/Library/Caches/MCPSearch/scratch`; it is an environment workaround, not a repository requirement — CI builds in-tree on a clean runner |
+| `open -a /Applications/Docker.app` does not start at login even though Docker Desktop's own auto-start is on | Docker's settings carry `AutoStart: false` with `AutoStartError: "option disabled because operation is not permitted when registering app service"`, so macOS refuses to register the app service. A user LaunchAgent (`com.mcpsearch.docker-autostart`) is installed instead; it is loaded but has not been tested through a reboot |
 
 ---
 
@@ -670,6 +592,11 @@ Choices that would look arbitrary later without the reasoning.
 | A synthesis failure still returns the search results | Losing prose is not a reason to lose documents the caller can still use |
 | `SEARCH_SYNTHESIS_REASONING` is opt-in rather than auto | Enabling it silently would reintroduce the empty-answer failure mode by configuration |
 | 60s floor on probe intervals | Protects a metered free tier from an accidental 360-credit/hour loop |
+| `SEARCH_CONNECT_TIMEOUT_MS` **removed** rather than implemented | The transport exposes no connect-only deadline; `SEARCH_REQUEST_TIMEOUT_MS` already bounds connection establishment, and a knob nothing reads is worse than no knob. A test pins the removal so it cannot return inert |
+| Jina is **not** a search provider | `JinaSearchProvider` could never be selected, and Jina is the `web_open` extraction fallback. The adapter and `ProviderID.jina` case were deleted; `JINA_API_KEY` only raises the reader's rate limit and does not affect provider selection or fusion |
+| The connection is **not pinned to the validated DNS address** | `URLSession` exposes no way to bind the validated address without breaking TLS certificate validation for the original hostname. The DNS-rebinding window is accepted: it is one DNS TTL, and every redirect hop is re-validated (ISSUE-15 follow-up) |
+| The HTTP transport has **no built-in authentication** | Loopback is the default and a non-loopback bind logs a warning, so an exposed deployment is unauthenticated **by design, not by oversight**. A TLS-terminating reverse proxy is the only supported exposure and can also authenticate; bearer-token auth is deliberately out of scope (ISSUE-7) |
+| `mcps-mon` probes providers once on the first frame, then only on demand | Populating the dashboard immediately is worth one credit per configured keyed provider, but an unattended dashboard must never spend recurring credits. Free mode was previously making periodic probes while documented as free (ISSUE-16) |
 
 ---
 
@@ -679,6 +606,27 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| Folded a resold page into the index it came from, so search-family corroboration is not double-counted | `b3b66fc` |
+| Jina Reader's advertised budget now fits inside the shared request timeout | `02c22b3` |
+| One HTTP response per request; the last shellcheck warning removed | `ff7ffbc` |
+| Deleted `JinaSearchProvider`, `ProviderID.jina`, `ProviderCapabilities`, and Exa's dead `content`/snippet mapping | `e60203e` |
+| Pinned the SearXNG image by digest; provisioning validates a canary before replacing a node and generates a per-node secret key | `7e0a3eb` |
+| Deleted the dead public surface and no-ops, each re-verified to have no caller | `a375ddd` |
+| Per-result upstream-engine attribution on `SearchResult`, so only the resold page loses the aggregator vote | `e1359c0` |
+| Last-resort wait for an affordable local throttle instead of returning nothing | `569e6d3` |
+| Fan-out refill for locally skipped providers; fixed `web_open` printing the page title twice | `f393947` |
+| Removed the inert `SEARCH_CONNECT_TIMEOUT_MS`; transport flags can no longer decide the transport by argument order | `4ef1888` |
+| Provider limits installed before the pipeline returns; breaker updates awaited; the whole-search deadline kept off the breaker | `2c9be10` |
+| Curated transport error text so a failing URL (and Mojeek's key) cannot reach a diagnostic | `0edc66b` |
+| `mcps-mon` no longer probes providers periodically without `--probe` | `3187ea0` |
+| Upstream throttles reported as provider failures rather than "nothing was attempted" | `d41becd` |
+| `web_open` fetch failures report `fetchFailed`, never a search provider's network failure | `73a5ac0` |
+| Closed the SSRF hole in IPv6 literals that embed an IPv4 address (IPv4-mapped, NAT64, 6to4, Teredo) | `eb4c52a` |
+| Fixed the stale smoke-test tool list; the script now requires the documented tools instead of owning the list | `de63b81` |
+| Suite grew from 287 to 309 tests (6 opt-in live tests) across the pass | `de63b81` … `b3b66fc` |
+| Wiki reconciled with the code: test count, scraper weighting, three dependencies, `mcps-mon` product and flags, connect-timeout removal, Jina, SSRF, auth decision, DNS-rebinding limitation, OpenAI report | this pass |
+| Recreated the local SearXNG from `deploy/docker-compose.yml` (loopback-only, pinned digest) | local |
+| Installed the `com.mcpsearch.docker-autostart` LaunchAgent for Docker Desktop on this Mac | local |
 | Added `web_answer`: grounded synthesis over fetched results (256 → 287 tests) | `41d5693` |
 | Corrected the DuckDuckGo diagnosis to DNS poisoning and documented the egress tables | `81aae9f`, `edd8c90` |
 | Cleared 24 build warnings, including an unsafe `ChannelHandlerContext` capture | `b2a6b82` |
@@ -709,7 +657,16 @@ Accepted, not scheduled.
 - "Open Web Search" has no authoritative published specification; it is a configurable,
   defensively parsed aggregator.
 - SearXNG needs `json` in `search.formats`; the stock image enables only `html`.
-- The HTTP transport has no auth or TLS, and no server-initiated streaming.
+- The HTTP transport has **no built-in auth and no TLS by design**, and no
+  server-initiated streaming. A TLS-terminating reverse proxy is the only supported exposed
+  deployment and can also authenticate; bearer-token auth is deliberately out of scope
+  (ISSUE-7).
+- **The DNS-rebinding window is accepted.** `web_open` validates the hostname and then
+  connects without pinning the validated address: `URLSession` resolves the host again, so a
+  name whose answer changes between validation and connect can still land on a private
+  address. The window is **one DNS TTL**, and every redirect hop is re-validated. Closing it
+  would require binding the validated address to the connection, which `URLSession` does not
+  expose and which would break TLS certificate validation for the original hostname.
 - `web_answer` inherits the search layer's coverage limits: if the providers find nothing
   usable, there is nothing to ground an answer in, so it returns `results_only` or fails
   at the search phase like any other search.
@@ -725,5 +682,6 @@ Not scheduled, possibly useful.
   queries.
 - **Query several SearXNG instances in one search.** They are faster than the local
   instance; the limitation is that provider selection takes one URL.
-- **A launch agent for the container daemon on this Mac**, so the local instance
-  survives a reboot (ISSUE-8).
+
+(Removed from this list: a launch agent for the container daemon on this Mac — now
+installed; see [Recently resolved](#recently-resolved).)

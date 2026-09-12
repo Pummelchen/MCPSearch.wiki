@@ -34,7 +34,7 @@ The file format is a minimal `KEY=VALUE` parser supporting `#` comments, an opti
 | `BRAVE_SEARCH_API_KEY` | Brave Search | Broad independent index |
 | `MOJEEK_API_KEY` | Mojeek | Paid API; supplies index diversity |
 | `EXA_API_KEY` | Exa | Semantic retrieval and highlights |
-| `JINA_API_KEY` | Jina | Only raises the Reader rate limit |
+| `JINA_API_KEY` | Jina Reader | Not a search provider: only raises the `web_open` Reader fallback's rate limit |
 | `SEARXNG_BASE_URL` | SearXNG | **Instance must have JSON enabled** |
 | `OPEN_WEB_SEARCH_URL` | Open Web Search | Aggregation endpoint |
 | `PARALLEL_MCP_URL` | Parallel Search MCP | Defaults to `https://search.parallel.ai/mcp` |
@@ -85,8 +85,8 @@ already fetched. See **[Tools Reference](Tools-Reference)** for the grounding ru
 | `SEARCH_CACHE_TTL_SECONDS` | `120` | In-memory cache lifetime; `0` disables |
 
 Every search provider remains reachable even when `SEARCH_PROVIDER_ORDER` names only
-some of them: unnamed providers are appended in the default order, minus the fetch-only
-provider. An unrecognised provider name is ignored rather than fatal.
+some of them: unnamed providers are appended in the default order. An unrecognised
+provider name is ignored rather than fatal.
 
 ---
 
@@ -97,11 +97,13 @@ provider. An unrecognised provider name is ignored rather than fatal.
 | `SEARCH_FAST_TIMEOUT_MS` | `12000` | Whole-search budget, `fast` mode |
 | `SEARCH_BALANCED_TIMEOUT_MS` | `15000` | Whole-search budget, `balanced` mode |
 | `SEARCH_THOROUGH_TIMEOUT_MS` | `20000` | Whole-search budget, `thorough` mode |
-| `SEARCH_CONNECT_TIMEOUT_MS` | `3000` | Connection timeout |
-| `SEARCH_REQUEST_TIMEOUT_MS` | `10000` | Per-request timeout |
+| `SEARCH_REQUEST_TIMEOUT_MS` | `10000` | Bound on one request attempt |
 
-Budgets apply to a whole search, not to individual providers. See
-**[Reliability](Reliability)** for what happens when one expires.
+Budgets apply to a whole search, not to individual providers. There is deliberately **no
+separate connect-timeout setting**: the transport exposes no connect-only deadline, and a
+stalled connection is bounded by `SEARCH_REQUEST_TIMEOUT_MS`, which covers connection
+establishment as well as the wait for data. See **[Reliability](Reliability)** for what
+happens when a budget expires.
 
 ---
 

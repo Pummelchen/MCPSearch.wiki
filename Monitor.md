@@ -9,8 +9,8 @@ which SearXNG nodes are up, how fast they answer, and which are returning errors
 a separate executable, so watching the system never disturbs the server.
 
 ```bash
-swift run mcps-mon            # node health only — free, no provider credits
-swift run mcps-mon --probe    # also measure provider latency and errors
+swift run mcps-mon            # node health; providers probed once on the first frame
+swift run mcps-mon --probe    # also measure provider latency and errors on every refresh
 ```
 
 ```
@@ -39,11 +39,13 @@ swift run mcps-mon --probe    # also measure provider latency and errors
 
 | Command | Cost | What it measures |
 | --- | --- | --- |
-| `mcps-mon` | free | Node reachability, latency, results, and per-engine health |
-| `mcps-mon --probe` | 1 credit per working keyed provider per refresh | The above, plus provider latency and errors |
+| `mcps-mon` | one credit per keyed provider on the **first frame only**, then free | Node reachability, latency, results, per-engine health, and one provider snapshot |
+| `mcps-mon --probe` | 1 credit per working keyed provider per refresh | All of the above on every refresh |
 
-Probing providers is opt-in because it issues real searches. With no keyed providers
-configured it costs nothing at all, since only the free providers are probed.
+Providers are probed on the first pass so the dashboard is populated immediately, and
+then **only** when the operator runs `--probe` or presses `p`. There is deliberately no
+periodic probe term: an unattended dashboard must not spend credits. Node health alone is
+free, but the first frame still performs one provider probe per configured keyed provider.
 
 ## Options
 
@@ -52,11 +54,16 @@ configured it costs nothing at all, since only the free providers are probed.
 | `--node <name=url>` | Add a node (repeatable). Defaults to this machine plus node1–4 |
 | `--no-nodes` | Skip node probing entirely |
 | `--interval <seconds>` | Refresh interval, default 10 |
-| `--probe` | Also probe providers with a real search |
+| `--probe` | Also probe providers with a real search on every refresh |
+| `--watch` | Alias for `--probe` |
+| `--allow-expensive-probing` | Permit probe intervals below the 60 s floor (a 10 s interval costs roughly 360 credits/hour per keyed provider) |
 | `--iterations <n>` | Stop after n refreshes, for scripts and CI |
-| `--no-colour` | Disable ANSI colour |
+| `--no-colour` | Disable ANSI colour (`--no-color` is accepted too) |
 | `--no-engines` | Hide the per-node engine breakdown |
 | `--help` | Usage |
+
+The 60 s interval floor is applied only when `--probe` is set, and only until
+`--allow-expensive-probing` overrides it.
 
 Keys: `p` probe now, `r` refresh, `e` toggle engines, `c` toggle colour, `q` quit.
 

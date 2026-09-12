@@ -38,6 +38,14 @@ correct the resource declaration. Git does not track empty directories.
 stdin reached EOF, which is normal when input is piped and then closed. Interactive
 clients keep stdin open. See [Client closes stdin and gets no reply](#client-closes-stdin-and-gets-no-reply).
 
+### `Conflicting arguments: HTTP options (--port/--host/--http-path) were given together with --transport stdio`
+
+The command asks for two transports at once. Any of `--port`, `--host` or `--http-path`
+selects the HTTP transport, so pairing one with an explicit `--transport stdio` is
+rejected rather than silently resolved — otherwise the order of arguments would decide
+which transport is served. Drop one, or ask for `--transport http`. The process exits
+with status 2 and prints usage.
+
 ---
 
 ## Search returns nothing
@@ -58,8 +66,10 @@ exact boolean spelling `true`.
 
 Three consecutive *transient* failures opened its breaker; it is skipped for 30 s and
 then probed once. Transient means `rate_limited`, `timeout`, `network` or
-`server_error`. A bad key does **not** open a breaker, so an open breaker indicates an
-availability problem, not a configuration one.
+`server_error`. A bad key does **not** open a breaker, and neither does a whole-search
+deadline: the deadline is shared by the fan-out, so it is counted and shown but never
+charged to a provider's breaker. An open breaker therefore indicates a provider
+availability problem, not a configuration or budget one.
 
 ### Results are thin in `thorough` mode
 
@@ -116,8 +126,10 @@ challenge, so a plain HTTP client will usually fail. Expected behaviour, not a d
 
 ### `Could not fetch <host>: ...`
 
-The fetch failed before extraction — DNS, connection or timeout. The message names the
-host. Retry, or open a different source.
+The fetch failed before extraction — DNS, connection or the request budget — **or** the
+page answered with a non-2xx status (`upstream returned HTTP 404`). The message names the
+host and, for a page, reports it as `fetchFailed` rather than blaming a search provider.
+Retry, or open a different source.
 
 ### `Refused to fetch <host>: only public http/https URLs are allowed`
 

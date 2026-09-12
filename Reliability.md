@@ -26,10 +26,19 @@ Behaviour when the budget expires:
 
 - Providers that already answered **keep their results**.
 - Providers still running are cancelled and recorded as `timeout` failures.
+- Providers still in flight count as **attempted**, so an expired budget never reads as
+  "nothing was tried".
+- The timeout is still counted and shown by `web_search_status`, but the shared deadline
+  deliberately does **not** reach the circuit breaker: it is one wall-clock budget for
+  the whole fan-out, so charging it to every slow provider would open breakers no
+  provider earned.
 - The call succeeds if anything usable came back.
 
-There are two further layers beneath the budget: a connect timeout (default 3 s) and a
-per-request timeout (default 10 s).
+Beneath the budget there is a single bound on one request attempt:
+`SEARCH_REQUEST_TIMEOUT_MS` (default 10 s). It covers connection establishment as well as
+the wait for data. There is **no separate connect-timeout setting** — the transport
+exposes no connect-only deadline, and a knob nothing reads is worse than no knob — so
+`SEARCH_REQUEST_TIMEOUT_MS` is what bounds a stalled connection.
 
 ---
 
@@ -90,7 +99,20 @@ Each provider has a token bucket, treated as a **ceiling rather than a quota to 
 | Opt-in scrapers | 1 | 10 / min | 1 500 ms |
 
 A denial is reported as a `rate_limited` failure rather than making the caller wait,
-because waiting would consume the whole search budget.
+because waiting on the first pass would consume the whole search budget when another
+provider could already answer.
+
+**Two exceptions avoid a hard failure when waiting is the only alternative to nothing:**
+
+- **One last-resort wait.** If the whole search comes back empty and the only cause was
+  local skips, the orchestrator makes one more pass that waits out an affordable local
+  throttle instead of failing. The wait is bounded twice — at most **6 s** and at most
+  **half** of what remains of the search budget — so a large estimate cannot eat the
+  search. This is the fix for the measured single-provider failure mode below.
+- **Fan-out refill.** A provider skipped locally (open breaker or empty token bucket)
+  does not waste its selection slot: the orchestrator refills from the next candidate in
+  the same preference order. Only providers that were never contacted are replaced — an
+  upstream failure was a real attempt and is never given a second provider's quota.
 
 ---
 
@@ -116,10 +138,11 @@ by `web_open` is not cached.
 | --- | --- |
 | One provider returns `429` | Others answer; failure recorded; breaker tracks it |
 | One provider returns `503` | Retried if idempotent, then recorded as a transient failure |
-| One provider times out | Cancelled at the budget; answered providers keep results |
+| One provider times out | Cancelled at the budget; answered providers keep results; breaker not charged |
 | One provider has a bad key | Reported as authentication; breaker stays closed so it keeps reporting |
-| All providers fail | `allProvidersFailed` error result |
-| A provider is skipped by its breaker | Recorded as `circuit_open`; others proceed |
+| All providers answer with an error | `providersFailed`, carrying each provider's real category and message |
+| Every provider was skipped locally | `temporarilyUnavailable` ("nothing was attempted"), after the last-resort wait has been tried |
+| A provider is skipped by its breaker or limiter | Recorded as `circuit_open`/`rate_limited`; the slot is refilled from the next candidate |
 | No provider configured | Actionable error naming the environment variable to set |
 
 Every degraded outcome is visible: `providers_failed` carries the category and message,

@@ -93,8 +93,13 @@ summary could not be produced.
    thrown, so one bad provider cannot abort the fan-out.
 6. **Optional extra coverage.** In `thorough` mode only, if the fused set is thin, one
    aggregator that has *not* already been attempted may be called.
-7. **Fuse.** `RankFusion` deduplicates by canonical URL and scores with weighted RRF.
-8. **Return** compact text and structured content together.
+7. **Recover thin results.** A provider skipped locally (open breaker or empty token
+   bucket) does not waste its slot: the orchestrator refills from the next candidate in
+   the same preference order. An upstream failure is never replaced. If the whole search
+   comes back empty and a local throttle was the only cause, one last-resort pass waits
+   out an affordable throttle (at most 6 s and half the remaining budget).
+8. **Fuse.** `RankFusion` deduplicates by canonical URL and scores with weighted RRF.
+9. **Return** compact text and structured content together.
 
 ---
 
@@ -142,10 +147,14 @@ the canonicalizer never sorts or deletes arbitrary parameters.
 A per-domain cap stops one host from filling the result set. The backfill pass that
 tops the list back up is subject to the same cap, so the cap cannot be defeated.
 
-> **Known limitation.** Aggregators are discounted, but provenance is not merged. A URL
-> returned by both Brave and a SearXNG instance that queried Brave still receives a
-> reduced second vote rather than collapsing to one independent signal. See the
-> [Project Tracker](Project-Tracker).
+> **Per-result engine attribution.** `SearchResult` can carry the upstream engines a
+> provider reports **for that specific result**, and the SearXNG adapter populates it. A
+> resold page is therefore attributed to the index it came from: a URL returned by both
+> Brave and a SearXNG instance that queried Brave is folded into the **Brave** family and
+> discounted, so it no longer looks independently corroborated across two families. The
+> discount applies to the specific resold page, not to the whole response — one instance
+> can serve one page from Brave and another from an engine nobody else covers, and only
+> the resold one is affected.
 
 ---
 

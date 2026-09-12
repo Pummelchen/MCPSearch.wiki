@@ -17,12 +17,15 @@ Nine search adapters plus Jina for page extraction. Every credential is optional
 | [DuckDuckGo](#duckduckgo) | HTML scraper | none | opt-in | 1.0 |
 | [Startpage](#startpage) | HTML scraper | none | opt-in | 1.0 |
 | [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | opt-in | 1.0 |
-| [Jina](#jina) | fetch / extraction | `JINA_API_KEY` | **no** | — |
 
 All providers contribute to rank fusion with weight 1.0. An aggregator is discounted
 only when it resells an index another provider in the same run already owns — see
 **[Architecture](Architecture)** for why a blanket provider weighting would break rank
 ordering.
+
+Jina is **not** a provider and never appears in this table or in
+`SEARCH_PROVIDER_ORDER`. It is only the `web_open` extraction fallback, described at the
+end of this page.
 
 ---
 
@@ -116,7 +119,8 @@ API key.
 
 ## Open Web Search
 
-An **aggregator**, not an index, and therefore discounted during fusion.
+An **aggregator**, not an index, and therefore discounted only when it resells an index
+another provider in the same run already owns.
 
 > **Contract unverified.** No authoritative published specification could be found for a
 > service of this name. The adapter is written defensively: the endpoint is
@@ -166,11 +170,14 @@ MCP client.
 - Discovered tool is `web_search`, which requires `objective` and `search_queries`.
 - Treated as an aggregator, so its vote never counts as independent evidence.
 
-## Jina
+## Jina Reader (not a provider)
 
-Not a search provider: it powers the `web_open` extraction fallback when native
-extraction yields too little text. `JINA_API_KEY` is optional and only raises the rate
-limit.
+Jina is **not** a search provider and is not selectable. `JinaSearchProvider` and the
+`ProviderID.jina` case no longer exist: the old adapter could never be selected — the
+registry refused it, explicit selection threw, and the `provider` argument never offered
+it. Jina now powers only the `web_open` **extraction fallback** when native extraction
+yields too little text. `JINA_API_KEY` is optional and only raises the reader's rate
+limit; it does not add a search route and does not affect provider selection or fusion.
 
 ## Legacy APIs deliberately not supported
 
@@ -184,7 +191,10 @@ limit.
 ## Adding a provider
 
 1. Implement `SearchProvider` in `Sources/WebSearchCore/Providers/`: `id`,
-   `capabilities`, `isConfigured`, `fusionWeight` and `search`.
+   `isConfigured`, `fusionWeight` and `search`. (`displayName` has a default derived from
+   `id`.) There is no capability declaration to fill in: `ProviderCapabilities` was
+   declared by every adapter, read by nothing, and claimed pagination three adapters never
+   implemented, so it was removed rather than left as an unkept promise.
 2. Build requests through the shared `HTTPClient`, and validate responses through
    `HTTPStatusMapper` so error classification stays consistent.
 3. Normalize every result through `ResultNormalizer.make`, which enforces URL validity,
