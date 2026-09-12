@@ -10,8 +10,8 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 309 (6 of them opt-in live tests, skipped without a real `TAVILY_API_KEY`) |
-| Runtime | ~13 seconds |
+| Tests | 368 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |
 
@@ -65,20 +65,24 @@ CI runs the whole suite a second time with credentials present for the same reas
 | File | Covers |
 | --- | --- |
 | `CoreUnitTests` | URL canonicalization, configuration parsing, durations, logging |
-| `FusionAndReliabilityTests` | RRF fusion, deduplication, diversity capping, aggregator weighting, circuit breaker, rate limiter, cache |
-| `URLPolicyTests` | SSRF: schemes, loopback/private/metadata literals, DNS resolution, IP classification |
+| `FusionAndReliabilityTests` | RRF fusion, deduplication, diversity capping, per-result engine attribution, circuit breaker, rate limiter, cache |
+| `URLPolicyTests` | SSRF: schemes, loopback/private/metadata literals, embedded-IPv4 unwrapping, DNS resolution, IP classification |
 | `HTMLExtractorTests` | Readable-text extraction, boilerplate removal, scraper parsing, challenge detection |
-| `FetchBehaviorTests` | `web_open`'s direct fetch path against a real socket: non-2xx is `fetchFailed` (not a provider network failure), a missing page keeps its own error, a success yields readable text |
+| `FetchBehaviorTests` | `web_open`'s direct fetch path against a real socket: non-2xx is `fetchFailed` (not a provider network failure), a missing page keeps its own error, a success yields readable text, and a body already opening with the title is detected |
+| `FetchFallbackTests` | The fetch fallback chain above it: thin native text triggers the Jina Reader, the flag disables it, a blocked URL is never laundered through the reader, and the reader's own 429 / 401 / 403 / empty-body cases (11 tests) |
 | `HTTPClientTests` | Retry, `Retry-After`, idempotency, size limits, cancellation, Latin-1 fallback |
-| `ProviderContractTests` | Per-adapter contract and failure taxonomy |
+| `HTTPTransportTests` | Drives the built executable on an ephemeral loopback port (7 tests) because `HTTPMCPHost` is internal to the executable target: `/health` body, `initialize` session, `tools/list` over SSE, missing-session and cross-origin refusals, oversized-body framing, unknown paths |
+| `ProviderContractTests` | Per-adapter contract and the **shared** failure taxonomy, now applied to every adapter rather than Tavily alone (27 → 51 tests) |
 | `AnswerSynthesizerTests` | Grounding rules, citation validation and renumbering, refusal handling, thinking-mode request shape, credential placement |
-| `SearchOrchestratorTests` | Selection, fan-out, failover, timeouts, caching, domain filtering |
-| `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity, the `web_answer` end-to-end path |
+| `SearchOrchestratorTests` | Selection, fan-out, refill, failover, timeouts, caching, domain filtering |
+| `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity, protocol-revision negotiation, the `web_answer` end-to-end path |
 | `SchemaCompatibilityTests` | Every advertised schema against the strictest client rules |
-| `TransportConfigurationTests` | CLI flag parsing, defaults and rejection of bad arguments |
-| `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness |
-| `MonitorTests` | Probe parsing, interval floor, renderer output |
-| `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless a key is present |
+| `TransportConfigurationTests` | CLI flag parsing, defaults and rejection of bad arguments, the transport-flag conflict |
+| `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness, curated transport text that never echoes a request URL |
+| `ProbeTests` | `NodeProbe` (up/degraded/down, engine reporting, `unresponsive_engines`) and `ProviderProbe` (success, taxonomy, setup hints, cancellation) — 15 tests |
+| `MonitorTests` | Terminal layout, renderer output, model accumulation, probe-query rotation |
+| `MonitorOptionsTests` | `mcps-mon` CLI parsing, the probe interval floor and its explicit override |
+| `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless `SEARCH_LIVE_TESTS` is set and a usable key exists |
 
 ---
 
@@ -104,8 +108,12 @@ Every covered adapter must satisfy the same contract:
 | Cancellation | Stops in-flight work |
 | Credentials | Never appear in logs or diagnostics |
 
-Covered: Tavily, Brave, Mojeek, Exa, SearXNG, DuckDuckGo. Gaps are recorded on the
-[Project Tracker](Project-Tracker).
+Every adapter now runs the shared taxonomy: Tavily, Brave, Mojeek, Exa, SearXNG,
+DuckDuckGo, Startpage, Open Web Search and Parallel Search MCP; the Jina Reader fetch
+fallback is covered separately in `FetchFallbackTests`. The only remaining gap is **live**
+coverage: `LiveProviderTests` still exercises Tavily alone, because it is the only key
+available, so the others are verified against stubs and the API notes rather than live.
+That gap is recorded under Known limitations on the [Project Tracker](Project-Tracker).
 
 ---
 
@@ -161,7 +169,10 @@ pull request to `main`:
 6. `swift test` **again with provider credentials present**, proving hermeticity
 
 The toolchain version is asserted before anything else, because a
-`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift.
+`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift. Actions are
+pinned by commit SHA and the SwiftPM dependency graph is cached, so a run is reproducible
+and fits the runner budget. The end-to-end harnesses **fail** rather than skip when the
+server binary is missing, so a green run cannot mean the smoke tests never ran.
 
 ---
 
@@ -179,12 +190,15 @@ Automation is not ceremony here: it found three defects that local builds had hi
 ## Live provider tests
 
 ```bash
-swift test --filter LiveProviderTests
+SEARCH_LIVE_TESTS=1 swift test --filter LiveProviderTests
 ```
 
 These call real APIs, so they are **opt-in and skipped by default**. They run only when
-`TAVILY_API_KEY` is present, either in the environment or in a git-ignored `config.env`
-at the package root.
+`SEARCH_LIVE_TESTS` is set **and** a usable `TAVILY_API_KEY` is available, either in the
+environment or in a git-ignored `config.env` at the package root. A key alone is
+deliberately not enough: on a machine where one is routinely exported, that would make a
+plain `swift test` spend real credits. `testLiveTestsRequireAnExplicitOptIn` guards the
+rule, and `testPlaceholderCredentialsAreNotTreatedAsUsable` keeps CI's fake keys inert.
 
 They are written to be frugal with a metered free tier: `fast` mode, small result
 counts, and most assertions made against a *single* live response. The authentication

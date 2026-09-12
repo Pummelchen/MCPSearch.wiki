@@ -7,14 +7,14 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `b3b66fc` on `main`. Suite at **309 tests** (6 of them
-opt-in live tests), clean build warning-free. The wiki revision is deliberately no longer
-inlined here: a page cannot name the commit that contains it, and the previous pointer was
-one commit stale every time. Last work: the correctness pass after `web_answer` — the SSRF
-embedded-IPv4 hole, error attribution, local-throttle recovery, fan-out refill, per-result
-engine attribution, the dead Jina provider and capability declarations, the removal of the
-inert connect-timeout setting, and the transport-flag conflict. Documentation was
-reconciled with the code in the same pass; see [Recently resolved](#recently-resolved).
+**Last updated:** implementation `bc56236` on `main`. Suite at **368 tests** (6 of them
+opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key), clean build
+warning-free. The wiki revision is deliberately no longer inlined here: a page cannot name
+the commit that contains it, and the previous pointer was one commit stale every time.
+Last work: closed the test-coverage gap — contract tests for every adapter, the HTTP
+transport, the fetch fallback chain and both probes — which uncovered two real defects,
+then extended resold-provenance folding and reconciled the README and research note. See
+[Recently resolved](#recently-resolved).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -29,36 +29,22 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 
 | Area | State |
 | --- | --- |
-| MCP server (stdio) | Working; 309 hermetic tests plus live verification against Tavily and DeepSeek |
+| MCP server (stdio) | Working; 368 hermetic tests plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7) |
 | Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green pending the current run.** CI was red at `41d5693` on the stale smoke-test tool list (ISSUE-14), fixed by `de63b81`. The interim run for `e60203e` was cancelled by `cancel-in-progress`, and the run for `b3b66fc` was still queued for a `macos-26` runner when this page was checked, so no completed green run has been observed for the corrected suite |
+| CI | **Green pending the current run.** CI was red at `41d5693` on the stale smoke-test tool list (ISSUE-14), fixed by `de63b81`. The run for the new HEAD `bc56236` was **in progress** when this page was checked; the interim runs were cancelled by `cancel-in-progress`, so no completed green run for the corrected suite has been observed yet. HEAD was verified locally at 368 tests, 6 skipped, 0 failures |
 
 ---
 
 ## Open issues
 
 Ordered by how likely each is to bite. `ID` is stable for reference in commits. Resolved
-IDs (1–4, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
+IDs (1–5, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
 retains them so a task and its commit message stay traceable.
-
-### ISSUE-5 — Adapter test coverage is uneven
-
-**Severity:** medium · **Area:** testing
-
-`ProviderContractTests` covers Tavily, Brave, Mojeek, Exa, SearXNG and DuckDuckGo.
-**Startpage** has only configuration and parsing coverage; **Open Web Search**,
-**Parallel Search MCP** and the **Jina Reader fetch fallback** have no adapter tests at
-all. There is no longer a `JinaSearchProvider` to test: Jina is extraction-only.
-`LiveProviderTests` exercises **Tavily only**, because it is the only key available, so
-every other adapter is verified against stubs and documentation rather than live.
-
-**Action:** add contract tests for the uncovered adapters, and live tests as keys
-become available.
 
 ### ISSUE-6 — No end-to-end test against a real vendor client
 
@@ -318,21 +304,33 @@ Dependencies, merges and deliberate exclusions are recorded in the
 26. **Adapter contract tests** (ISSUE-5): Startpage happy path, Open Web Search, Parallel MCP,
     Jina Reader, and call the shared `assertFailureTaxonomy` for every adapter instead of
     Tavily alone. *Done when:* dropping a 401 case from any adapter fails a test.
+    **Done (`c02c969`):** every adapter now runs the shared taxonomy. The only remaining gap
+    is live coverage — Tavily is the only key — recorded under Known limitations.
 27. **Cover the untested surfaces:** `HTTPMCPHost`/HTTP transport in Swift, a successful
     `web_open`, the direct-to-Jina fallback, `ProviderRegistry`, `ProviderHealth`, `NodeProbe`,
-    `ProviderProbe`, `SearchPipelineFactory`. **Partly done (`73a5ac0`):** `FetchBehaviorTests`
-    covers the direct fetch path, including a successful `web_open`; the rest remain open.
+    `ProviderProbe`, `SearchPipelineFactory`. **Done (`c02c969`):** `HTTPTransportTests`
+    drives the built executable over an ephemeral loopback port, `FetchFallbackTests` covers
+    the reader chain, and `ProbeTests` covers both probes plus registry/factory wiring.
 28. **Make the 28 silent skips loud:** fail in CI when the executable is missing instead of
-    skipping, and single-source the three environment scrub lists.
+    skipping, and single-source the three environment scrub lists. **Done (`c02c969`):** the
+    scrub list lives in `TestSupport` and is mirrored by `scripts/mcp_smoke.py`; the three
+    harnesses now fail rather than skip when the binary is absent.
 29. **Remove or use the dead test helpers** (`assertNoCredentialLeak`, `ImmediateClock`).
+    **Done (`c02c969`):** `ImmediateClock` is gone and `assertNoCredentialLeak` is used by
+    the Mojeek contract tests.
 30. **`soak.py`:** make `--providers` actually restrict the run, and broaden the credential-leak
-    scan beyond two hardcoded substrings.
+    scan beyond two hardcoded substrings. **Done (`c02c969`):** `--providers` is enforced
+    through the environment, and the scan checks every secret `load_secret_values()` finds.
 31. **Small test repairs:** the malformed declaration at `StdioServerTests.swift:659`, and an
-    assertion on the negotiated protocol revision rather than none.
+    assertion on the negotiated protocol revision rather than none. **Done (`c02c969`):**
+    `StdioServerTests` asserts the negotiated revision is one the server actually knows.
 32. **Make live tests an explicit opt-in** instead of a key-shape heuristic, so a plain
-    `swift test` cannot spend credits by accident.
+    `swift test` cannot spend credits by accident. **Done (`c02c969`):** `SEARCH_LIVE_TESTS`
+    is required in addition to a usable key.
 33. **CI hygiene:** SwiftPM cache against the 30-minute budget, SHA-pinned actions, and a
-    scheduled live smoke once credentials exist.
+    scheduled live smoke once credentials exist. **Done for the first two (`c02c969`):** the
+    dependency graph is cached and the actions are pinned by commit SHA. The scheduled live
+    smoke still needs CI secrets that do not exist (see the audit note).
 
 ### P5 — Documentation sync
 
@@ -403,8 +401,8 @@ Reviewed as a whole after it was written.
   result cache, fanning out across several SearXNG instances, a genuinely independent index,
   Google CSE and Bing support, JavaScript execution in `web_open`.
 - **Blocked, not neglected:** 45 and 46 need facts or accounts only the operator has; task 33's
-  scheduled live job needs CI secrets, and there are none configured; ISSUE-5's live coverage
-  for adapters without keys cannot be written until keys exist.
+  scheduled live job needs CI secrets, and there are none configured; live coverage for
+  adapters without keys cannot be written until keys exist.
 - **Corrections made when the plan was written.** The status table said CI was green and it
   is not; ISSUE-13 said every run that obtained a runner passed, which stopped being true at
   `41d5693`; the self-referential wiki SHA was removed because no page can name its own commit.
@@ -414,11 +412,16 @@ Reviewed as a whole after it was written.
   `**Done**` here means verified by a local scratch-path build, the 309-test hermetic suite
   and both smoke modes; the run that proves them on CI was still queued when this was
   written, so it is code-complete rather than CI-confirmed.
+- **Completed in the test-coverage pass (`c02c969`, `5afa7a7`, `bc56236`).** Tasks 26–33 are
+  done except the scheduled live smoke inside 33. The committed HEAD `bc56236` was verified
+  locally at **368 tests, 6 skipped, 0 failures**; the CI run for it was still in progress
+  when this page was written, so the done markers are local-verified rather than
+  CI-confirmed.
 - **Corrected in this documentation pass.** ISSUE-4 had already been fixed by the code but
-  was still listed open, so it moved to the audit trail; ISSUE-14–17 were resolved and
-  removed from the open list; ISSUE-13's blanket "every run passed" was narrowed to the one
-  real failure at `41d5693`, now fixed; the test count, implementation pointer and CI status
-  were brought up to date.
+  was still listed open, so it moved to the audit trail; ISSUE-5, ISSUE-14–17 were resolved
+  and removed from the open list; ISSUE-13's blanket "every run passed" was narrowed to the
+  one real failure at `41d5693`, now fixed; the test count, implementation pointer and CI
+  status were brought up to date.
 - **Evidence standard.** Every new issue cites a file and line or a measured run. ISSUE-15 was
   additionally reproduced end to end on this machine rather than inferred from reading.
 
@@ -606,9 +609,12 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| Reconciled the README and the compatibility research note: test count, no-key route count, and the human-readable text block instead of a prescribed JSON mirror of `structuredContent` | `bc56236` |
+| Fixed two defects the new tests found, and extended resold-provenance folding to Open Web Search: the monitor's node probe read `unresponsiveEngines` while SearXNG emits `unresponsive_engines`, so its unavailable-engine column was always empty; `OpenWebSearchProvider` documented a bare top-level JSON array it could not decode | `5afa7a7` |
+| Contract tests for every adapter, the HTTP transport, the fetch-fallback chain and both probes; live tests require `SEARCH_LIVE_TESTS`; silent skips now fail in CI; `soak.py --providers` enforced; CI cache and SHA-pinned actions (suite 309 → 368) | `c02c969` |
 | Folded a resold page into the index it came from, so search-family corroboration is not double-counted | `b3b66fc` |
 | Jina Reader's advertised budget now fits inside the shared request timeout | `02c22b3` |
-| One HTTP response per request; the last shellcheck warning removed | `ff7ffbc` |
+| One HTTP response per request (`HTTPMCPHost` could write two for an oversized body); the last shellcheck warning removed | `ff7ffbb` |
 | Deleted `JinaSearchProvider`, `ProviderID.jina`, `ProviderCapabilities`, and Exa's dead `content`/snippet mapping | `e60203e` |
 | Pinned the SearXNG image by digest; provisioning validates a canary before replacing a node and generates a per-node secret key | `7e0a3eb` |
 | Deleted the dead public surface and no-ops, each re-verified to have no caller | `a375ddd` |
@@ -656,6 +662,14 @@ Accepted, not scheduled.
 - Parallel Search MCP's upstream contract is third-party and unverified.
 - "Open Web Search" has no authoritative published specification; it is a configurable,
   defensively parsed aggregator.
+- **Resold-provenance folding needs per-result engines.** SearXNG and Open Web Search report
+  the engines behind each result, so a resold page is folded into the index it came from and
+  counts once. An adapter that reports only a **response-level** engine list cannot be
+  folded: its whole response receives the aggregator discount without the family being
+  merged.
+- **Live provider coverage is Tavily-only.** `LiveProviderTests` exercises Tavily alone
+  because it is the only key available; every other adapter is verified against stubs and
+  the published API notes rather than live.
 - SearXNG needs `json` in `search.formats`; the stock image enables only `html`.
 - The HTTP transport has **no built-in auth and no TLS by design**, and no
   server-initiated streaming. A TLS-terminating reverse proxy is the only supported exposed

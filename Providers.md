@@ -120,13 +120,15 @@ API key.
 ## Open Web Search
 
 An **aggregator**, not an index, and therefore discounted only when it resells an index
-another provider in the same run already owns.
+another provider in the same run already owns. It reports **per-result** engines, so a
+resold page is folded into the index it came from — the same treatment SearXNG receives.
 
 > **Contract unverified.** No authoritative published specification could be found for a
 > service of this name. The adapter is written defensively: the endpoint is
 > operator-supplied via `OPEN_WEB_SEARCH_URL`, several common key spellings are
-> accepted, and an unrecognizable body fails cleanly rather than producing malformed
-> results. It is active only when the URL is set.
+> accepted, both an envelope and a bare top-level array are decoded, and an unrecognizable
+> body fails cleanly rather than producing malformed results. It is active only when the
+> URL is set.
 
 ## DuckDuckGo
 

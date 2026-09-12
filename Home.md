@@ -15,7 +15,7 @@ clients reliable public-web search and page fetching over stdio.
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 309 (6 of them opt-in live tests, skipped without a real `TAVILY_API_KEY`) |
+| Tests | 368 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | License | MIT |
 
 ---
@@ -36,7 +36,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | 6 open issues, observations, decisions, known limitations |
+| **[Project Tracker](Project-Tracker)** | 5 open issues, observations, decisions, known limitations |
 
 ---
 
@@ -98,8 +98,9 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-The run for the latest `main` was **queued for a `macos-26` runner** when this page was
-last updated, so CI is expected to go green but is not yet verified green for that
-commit. The stale smoke-test assertion that had kept CI red since `web_answer` landed is
-fixed. Current work, open tasks and known limitations are tracked on the
-**[Project Tracker](Project-Tracker)**, which is updated after every push.
+The run for the latest `main` (`bc56236`) was **in progress** when this page was last
+updated, so CI is expected to go green but is not yet verified green for that commit. The
+stale smoke-test assertion that had kept CI red since `web_answer` landed is fixed, and the
+committed suite was verified locally at 368 tests, 6 skipped, 0 failures. Current work,
+open tasks and known limitations are tracked on the **[Project Tracker](Project-Tracker)**,
+which is updated after every push.

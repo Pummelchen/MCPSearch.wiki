@@ -147,14 +147,16 @@ the canonicalizer never sorts or deletes arbitrary parameters.
 A per-domain cap stops one host from filling the result set. The backfill pass that
 tops the list back up is subject to the same cap, so the cap cannot be defeated.
 
-> **Per-result engine attribution.** `SearchResult` can carry the upstream engines a
-> provider reports **for that specific result**, and the SearXNG adapter populates it. A
-> resold page is therefore attributed to the index it came from: a URL returned by both
-> Brave and a SearXNG instance that queried Brave is folded into the **Brave** family and
-> discounted, so it no longer looks independently corroborated across two families. The
-> discount applies to the specific resold page, not to the whole response — one instance
-> can serve one page from Brave and another from an engine nobody else covers, and only
-> the resold one is affected.
+> **Per-result engine attribution and resold-provenance folding.** `SearchResult` can carry
+> the upstream engines a provider reports **for that specific result**, and both SearXNG and
+> Open Web Search populate it. A resold page is then attributed to the index it came from:
+> a URL returned by both Brave and an instance that queried Brave is folded into the
+> **Brave** family and discounted, so it is one source rather than two independent
+> confirmations. **Folding requires per-result engines.** An adapter that reports only a
+> **response-level** engine list cannot be folded, and its whole response receives the
+> aggregator discount instead. Either way the discount applies to the resold contribution,
+> not to a provider's results in general — one instance can serve one page from Brave and
+> another from an engine nobody else covers, and only the resold one is affected.
 
 ---
 
