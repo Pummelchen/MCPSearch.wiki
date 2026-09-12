@@ -7,7 +7,8 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** commit `b2a6b82`. Suite at **256 tests**, clean build warning-free.
+**Last updated:** wiki `81aae9f`, against implementation `b2a6b82`. Suite at **256 tests**,
+clean build warning-free.
 Last investigation: why engines fail from the node egress, which turned out to be DNS
 poisoning for DuckDuckGo (correcting an earlier note that blamed IP reputation) plus a
 separate fault in SearXNG's own DuckDuckGo engine.
