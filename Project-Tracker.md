@@ -7,11 +7,10 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** wiki `81aae9f`, against implementation `b2a6b82`. Suite at **256 tests**,
+**Last updated:** implementation `41d5693`, wiki follows it. Suite at **287 tests**,
 clean build warning-free.
-Last investigation: why engines fail from the node egress, which turned out to be DNS
-poisoning for DuckDuckGo (correcting an earlier note that blamed IP reputation) plus a
-separate fault in SearXNG's own DuckDuckGo engine.
+Last work: added grounded answer synthesis (`web_answer`) after measuring why the model
+cannot be a search provider.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. [Observations](#observations) are measurements and
@@ -25,10 +24,11 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 
 | Area | State |
 | --- | --- |
-| MCP server (stdio) | Working; 256 hermetic tests plus live verification against Tavily |
+| MCP server (stdio) | Working; 287 hermetic tests plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS** |
 | Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy |
+| Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; provider probing is opt-in for cost reasons |
 | CI | Green; macOS runner capacity is occasionally the bottleneck, not the code |
 
@@ -238,6 +238,53 @@ failed".
 
 Measured behaviour worth keeping. None of it is a defect.
 
+### Answer synthesis (`web_answer`)
+
+Measured against `deepseek-flash` (DeepSeek-V4.1-Flash), which is the model the account
+exposes alongside `deepseek-v4-pro`. The API lists exactly those two.
+
+| Property | Measurement |
+| --- | --- |
+| Latency | ~2 s to synthesise; ~7 s for a whole `balanced` call including search |
+| Cost | ~$0.0003 per answer (1063 in / 229 out at off-peak rates) — ~3 000 answers per dollar |
+| Fabricated URLs | **none** in any run; citations are range-checked and renumbered |
+| Grounding failure mode | Abstention, not invention |
+| Concurrency limit | 2500 (Flash) versus 500 (Pro) |
+
+**It has no web access.** That is the finding everything else follows from:
+
+- Asked for the newest macOS it answered *"macOS Tahoe 26, version 26.4.1"*; the machine
+  actually runs **26.6.2**. Confident, specific, wrong.
+- Asked for the current Bitcoin price unaided it correctly refused, saying it cannot
+  access live data.
+- Grounded in real results for "why unix failed the top 500 list" it replied
+  **`INSUFFICIENT`** — the results established Linux dominates but never explained why
+  Unix declined. Free-running, it invented a plausible explanation instead.
+- Grounded in real results for the Bitcoin price it produced live figures from six
+  exchanges and noted they disagreed, quoting each with its source.
+
+So the useful configuration is *not* "send search requests to the LLM", which would
+return uncited training-data text. It is "search for real documents, then answer only
+from them". The model's one weakness becomes the safety property: it cannot cite a
+document the search never fetched.
+
+**Two traps worth remembering**, both of which shaped the implementation:
+
+1. **Thinking mode can return an empty answer with HTTP 200.** The API default is
+   *enabled*, and the reasoning pass shares the output-token budget. Measured:
+   `completion=4000, reasoning=4000, content=""`, `finish_reason: length`. Three of the
+   first five calls returned nothing. Fix: disable thinking explicitly, and retry once
+   with it disabled if content still comes back empty. `reasoning_effort` maps
+   `minimal`→`low`, `medium`→`high`; `low` worked, `thinking.disabled` was faster still.
+2. **A JSON fixture in a Swift multiline string can silently be invalid.** `\\` inside
+   `"""` emits a literal backslash, so a line-continued JSON body becomes unparseable and
+   the test failure points at the server rather than the fixture. Worth recognising
+   before debugging the wrong layer.
+
+Also confirmed: DeepSeek's API is OpenAI-compatible and natively supports the Responses
+API and the Anthropic Messages format (`https://api.deepseek.com/anthropic`) — the same
+three surfaces this project targets.
+
 ### Provider behaviour
 
 | Provider | Observation |
@@ -337,6 +384,12 @@ Choices that would look arbitrary later without the reasoning.
 | Scrapers are opt-in and disabled by default | Their markup is not a contract, and both targets actively defend against automation |
 | Testable monitor code lives in the library, not the executable | An executable's symbols cannot be imported by a test target |
 | A locally skipped provider raises a retryable error, not `invalidRequest` | A transient local rate limit was blaming the caller's query |
+| The LLM is **not** a `SearchProvider` | It has no web access, so as a provider it would emit plausible text with invented URLs. It runs only after real results exist and may cite only those |
+| `web_answer` is a separate tool, not a `web_search` mode | Answering changes the shape of the response (prose + citations, not a result list) and needs a different timeout; overloading `web_search` would break callers that want documents |
+| Synthesis has its own timeout | Generative traffic legitimately takes tens of seconds; the shared 10 s search timeout would turn slow successes into failures |
+| Thinking mode disabled by default | With it on the reasoning pass can consume the entire output budget and return empty content under HTTP 200 |
+| A synthesis failure still returns the search results | Losing prose is not a reason to lose documents the caller can still use |
+| `SEARCH_SYNTHESIS_REASONING` is opt-in rather than auto | Enabling it silently would reintroduce the empty-answer failure mode by configuration |
 | 60s floor on probe intervals | Protects a metered free tier from an accidental 360-credit/hour loop |
 
 ---
@@ -347,6 +400,8 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| Added `web_answer`: grounded synthesis over fetched results (256 → 287 tests) | `41d5693` |
+| Corrected the DuckDuckGo diagnosis to DNS poisoning and documented the egress tables | `81aae9f`, `edd8c90` |
 | Cleared 24 build warnings, including an unsafe `ChannelHandlerContext` capture | `b2a6b82` |
 | Organised the README and indexed `docs/` | `cb10bd2` |
 | Monitor `r` key did nothing; probe interval could drain a free tier | `fbe27f9` |
@@ -376,6 +431,9 @@ Accepted, not scheduled.
   defensively parsed aggregator.
 - SearXNG needs `json` in `search.formats`; the stock image enables only `html`.
 - The HTTP transport has no auth or TLS, and no server-initiated streaming.
+- `web_answer` inherits the search layer's coverage limits: if the providers find nothing
+  usable, there is nothing to ground an answer in, so it returns `results_only` or fails
+  at the search phase like any other search.
 - Google Custom Search JSON and Bing Search are deliberately unsupported: Google's is
   closed to new customers and retires in 2027, Bing's was retired in August 2025.
 

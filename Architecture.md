@@ -11,13 +11,14 @@ protocol detail can reach a provider.
 MCP layer — Sources/SwiftWebSearchMCP
   main.swift          boot: configuration -> pipeline -> server -> stdio
   MCPServer.swift     Server construction, ListTools, CallTool routing
-  ToolHandlers.swift  web_search / web_open / web_search_status
+  ToolHandlers.swift  web_search / web_open / web_answer / web_search_status
   ToolSchemas.swift   JSON Schemas, argument parsing, result formatting
         |
         |  knows MCP; knows nothing about any vendor
         v
 Core — Sources/WebSearchCore
-  Search/     orchestrator, registry, fusion, cache, breakers, health, errors
+  Search/     orchestrator, registry, fusion, cache, breakers, health, errors,
+              AnswerSynthesizer (grounded generation, not a provider)
   Providers/  one adapter per vendor, all behind SearchProvider
   Fetch/      URL policy, HTTP fetcher, SwiftSoup extraction, Jina fallback
   Support/    HTTP client, retry policy, configuration, logging, clocks, JSON coding
@@ -41,8 +42,39 @@ transport.
 | `Sources/WebSearchCore/Search/SearchOrchestrator.swift` | Fan-out, failover, deadlines |
 | `Sources/WebSearchCore/Search/ProviderRegistry.swift` | Eligibility and selection |
 | `Sources/WebSearchCore/Search/RankFusion.swift` | Deduplication and scoring |
+| `Sources/WebSearchCore/Search/AnswerSynthesizer.swift` | Grounded generation over fetched results |
 | `Sources/WebSearchCore/Providers/` | One file per vendor |
 | `Sources/WebSearchCore/Fetch/` | `web_open` pipeline and SSRF policy |
+
+---
+
+## Where synthesis sits, and why it is not a provider
+
+`web_answer` composes two phases in `ToolHandlers`:
+
+```
+search phase   pipeline.orchestrator.search(...)   -> SearchResponse (real results)
+                        |
+                        v
+answer phase   pipeline.synthesizer.synthesize(...) -> SynthesizedAnswer (citations)
+```
+
+The ordering is the safety property. The model is invoked **only after** results exist,
+and receives only those results, so it has nothing to answer from except fetched
+documents. That is what makes a model with no web access safe to put in the path.
+
+It is deliberately *not* a `SearchProvider`:
+
+- It never appears in `ProviderRegistry`, so it cannot be selected, rate limited by the
+  provider limiters, counted in fusion, or fused into results.
+- Its credentials are read by `AppConfiguration` but never influence provider order or
+  the enabled set — asserted by a test.
+- It gets its own wall-clock budget, because generative traffic is a different traffic
+  class from a search request and would otherwise be clipped by the 10 s default.
+
+A synthesis failure is contained: the tool returns the search results with the reason in
+`warnings` and a `status` of `results_only`, rather than discarding documents because a
+summary could not be produced.
 
 ---
 
@@ -144,6 +176,7 @@ abandoned search does not keep sockets open.
 | Change scoring | `RankFusion.Configuration` |
 | Change timeouts or retry policy | `AppConfiguration` / `HTTPPolicy` |
 | Add a tool | `ToolSchemas`, `ToolHandlers`, `MCPServerFactory` |
+| Change the answering model | `DEEPSEEK_MODEL`; the prompt lives in `AnswerSynthesizer.systemPrompt` |
 
 See **[Providers](Providers)** for the adapter contract.
 

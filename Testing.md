@@ -10,8 +10,8 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 256 (plus opt-in live tests, skipped without a real key) |
-| Runtime | ~21 seconds |
+| Tests | 287 (plus opt-in live tests, skipped without a real key) |
+| Runtime | ~13 seconds |
 | External network | **not required** |
 | Warnings | none, from a clean build |
 
@@ -24,7 +24,11 @@ their own explicit overrides, with every documented provider variable removed.
 
 Without that scrub, an exported `TAVILY_API_KEY` — exactly what the installation guide
 tells a user to set — would make the stub-provider test contact the live vendor and fail.
-This was a real defect, so it is now verified rather than assumed:
+This was a real defect, so it is now verified rather than assumed. The same list covers
+`DEEPSEEK_API_KEY` and the other synthesis variables: the test asserting that
+`web_answer` degrades to `results_only` when unconfigured would otherwise make a live,
+billed request on any machine where the developer had exported a key. The suite is run
+with fake credentials present to prove it:
 
 ```bash
 TAVILY_API_KEY=tvly-fake BRAVE_SEARCH_API_KEY=brave-fake swift test
@@ -44,11 +48,13 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `HTMLExtractorTests` | Readable-text extraction, boilerplate removal, scraper parsing, challenge detection |
 | `HTTPClientTests` | Retry, `Retry-After`, idempotency, size limits, cancellation, Latin-1 fallback |
 | `ProviderContractTests` | Per-adapter contract and failure taxonomy |
+| `AnswerSynthesizerTests` | Grounding rules, citation validation and renumbering, refusal handling, thinking-mode request shape, credential placement |
 | `SearchOrchestratorTests` | Selection, fan-out, failover, timeouts, caching, domain filtering |
-| `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity |
+| `StdioServerTests` | Real MCP handshake, tool schemas, tool calls, stdout purity, the `web_answer` end-to-end path |
 | `SchemaCompatibilityTests` | Every advertised schema against the strictest client rules |
 | `TransportConfigurationTests` | CLI flag parsing, defaults and rejection of bad arguments |
 | `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness |
+| `MonitorTests` | Probe parsing, interval floor, renderer output |
 | `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless a key is present |
 
 ---
@@ -99,7 +105,8 @@ A dependency-free client that drives the built binary through a real handshake a
 asserts that:
 
 1. `initialize` succeeds and reports the expected server identity;
-2. `tools/list` exposes exactly three tools with valid object schemas;
+2. `tools/list` exposes exactly four tools with valid object schemas, and `web_answer`
+   exposes no model-selection argument;
 3. `web_search` with no provider configured fails as an *actionable tool error*;
 4. every line written to stdout is valid JSON-RPC;
 5. diagnostics appear on stderr, never stdout.

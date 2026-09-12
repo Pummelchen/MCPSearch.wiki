@@ -4,7 +4,7 @@
 
 ---
 
-The server exposes exactly three tools. Only concepts that map cleanly across every
+The server exposes exactly four tools. Only concepts that map cleanly across every
 provider appear in the public schema; provider-specific options stay inside the
 adapters.
 
@@ -138,6 +138,83 @@ some hosts enforce.
 addresses are fetchable, with lexical, DNS-resolution and per-redirect-hop validation.
 See **[Security](Security)**.
 
+## `web_answer`
+
+Search, then answer the question in prose using **only** the results that were fetched.
+
+Opt-in: requires `DEEPSEEK_API_KEY`. Without it the tool still works and returns the
+search results, with a `status` of `results_only` and a note naming the missing variable.
+
+### Arguments
+
+Identical to `web_search` — `query` (required), `max_results`, `recency`,
+`include_domains`, `exclude_domains`, `locale`, `provider`, `mode`.
+
+The schema deliberately exposes **no** model-selection, prompt, temperature or token
+argument. This is a grounded search tool, not an LLM passthrough, and a test asserts
+those properties stay absent.
+
+### Why the model cannot invent sources
+
+The answering model has **no web access**. That is the reason for the design, not a
+limitation worked around:
+
+- Unaided, asked for the newest macOS, it answered *"macOS Tahoe 26, version 26.4.1"*
+  while the machine actually ran **26.6.2** — a confident answer from a stale training
+  snapshot. A search provider that returned that would be a hallucination engine.
+- Given the fetched results and instructed to use nothing else, its failure mode becomes
+  **abstention**. On the reference query "why unix failed the top 500 list" it replied
+  `INSUFFICIENT:` — the results established that Linux dominates, but never explained why
+  Unix declined. A model answering from memory would have invented the explanation.
+
+Grounding is enforced, not merely requested:
+
+| Rule | Enforcement |
+| --- | --- |
+| Cite only supplied results | Markers are range-checked; out-of-range markers are removed from the text and the removal is disclosed in the answer |
+| Return only what was used | `citations` contains just the cited results, renumbered to be contiguous, so `[n]` always resolves |
+| Never invent URLs | No URL is accepted from the model; every citation URL comes from the fetched result |
+| Never show thinking as the answer | `reasoning_content` is decoded separately and never treated as `content` |
+| Refusal is not content | A refusal is returned as `status: "insufficient"`, not as an answer |
+| A synthesis failure is not a search failure | The results are still returned, with the reason in `warnings` |
+
+### Response
+
+Structured content:
+
+| Field | Notes |
+| --- | --- |
+| `query` | Echoed |
+| `status` | `answered`, `insufficient`, or `results_only` |
+| `model` | e.g. `deepseek-flash`; `null` when no synthesis ran |
+| `citations` | `index`, `title`, `url`, `sources` — only what the answer cited |
+| `answer_characters` | Length of the prose, which lives in the text block |
+| `results_considered` | How many results the model was shown |
+| `providers_used` / `providers_failed` | Search provenance, as for `web_search` |
+| `warnings` | Includes any synthesis failure, and provider-supplied answers |
+| `elapsed_ms` | Whole call |
+| `synthesis_ms` | Generation step alone; `null` when it did not run |
+| `served_from_cache` | Whether the search half was cached |
+
+The text block carries the answer first, then the cited sources, so a client that only
+surfaces text still gets resolvable references.
+
+### Cost and latency
+
+Generation is a separate traffic class from search, with its own budget
+(`SEARCH_SYNTHESIS_TIMEOUT_MS`, default 45 s) rather than the search timeout.
+
+Measured against `deepseek-flash`: **~2 s** to synthesize, **~7 s** for a whole
+`balanced` call including the search, and roughly **$0.0003 per answer** — about three
+thousand answers per dollar. The search itself is unchanged and still spends provider
+quota as usual.
+
+> **Thinking mode is off by default.** With it on, the reasoning pass shares the
+> output-token budget and can consume all of it, returning `finish_reason: length` with
+> **empty** content — an HTTP 200 carrying no answer. Measured: `completion=4000,
+> reasoning=4000, content=""`. An empty completion is retried once with thinking
+> explicitly disabled.
+
 ## `web_search_status`
 
 Diagnostics for operators. Takes no arguments.
@@ -188,6 +265,43 @@ Discover the current schema from the server rather than trusting a document:
 {"jsonrpc":"2.0","id":4,"method":"tools/call",
  "params":{"name":"web_open",
            "arguments":{"url":"https://swift.org/documentation/concurrency/"}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call",
+ "params":{"name":"web_answer",
+           "arguments":{"query":"why unix failed the top 500 list","mode":"balanced"}}}
+```
+
+A representative `web_answer` result — note that it abstains rather than inventing the
+explanation the results do not contain. Markers are renumbered to be contiguous from the
+sources the model actually used, so a gap in the numbering here is expected:
+
+```
+INSUFFICIENT — the search results do not answer this question.
+
+The results do not state that Unix failed the TOP500 list. They mention a Linux
+operating system family statistics page on TOP500 [1] and general reasons Linux
+succeeded while other UNIX clones failed [3], but nothing addresses Unix failing
+the TOP500 list.
+
+Sources:
+[1] Operating system Family / Linux | TOP500
+    https://www.top500.org/statistics/details/osfam/1/
+[3] Why was Linux able to succeed while all the other UNIX clones failed? - Quora
+    https://www.quora.com/Why-was-Linux-able-to-succeed-while-all-the-other-UNIX-clones-failed
+```
+
+Asked for something the results *do* answer, it answers — and this is the case that
+unassisted generation gets wrong, because the prices are live:
+
+```
+The results report different Bitcoin prices in USD: $77,213.88 [1], $77,879.95 [2],
+$78,154.00 [3], ...
+
+Sources:
+[1] Bitcoin BTC (BTC-USD) Live Price, News, Chart & Price History - Yahoo Finance
+    https://finance.yahoo.com/quote/BTC-USD/
 ```
 
 ## Next steps

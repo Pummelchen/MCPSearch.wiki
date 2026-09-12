@@ -44,6 +44,34 @@ return results.
 
 ---
 
+## Answer synthesis
+
+These configure the optional `web_answer` tool. **None of them is a search provider.**
+Setting them changes nothing about provider selection, fusion or ranking — a test
+asserts that the provider order and enabled set are identical with and without
+`DEEPSEEK_API_KEY`.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DEEPSEEK_API_KEY` | — | Enables `web_answer`. Without it the tool returns results only |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI-compatible base; `/chat/completions` is appended |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | `deepseek-flash` is DeepSeek-V4.1-Flash; `deepseek-v4-pro` is the larger sibling |
+| `SEARCH_SYNTHESIS_TIMEOUT_MS` | `45000` | Budget for one generation. Separate from the search timeout on purpose |
+| `SEARCH_SYNTHESIS_REASONING` | `false` | Thinking mode. See the warning below |
+
+> **Leave `SEARCH_SYNTHESIS_REASONING` off unless you have measured it.** Thinking is
+> **enabled by default by the API**, so the server disables it explicitly rather than
+> relying on a default. With it on, the reasoning pass shares the output-token budget and
+> can consume all of it: measured, a request returned `completion=4000,
+> reasoning=4000, content=""` with `finish_reason: length` — an HTTP 200 carrying no
+> answer at all. If an answer still comes back empty, the server retries once with
+> thinking disabled rather than returning nothing.
+
+The model itself has no web access, which is why it is only ever given results that were
+already fetched. See **[Tools Reference](Tools-Reference)** for the grounding rules.
+
+---
+
 ## Selection and policy
 
 | Variable | Default | Effect |
@@ -129,6 +157,12 @@ SEARCH_PROVIDER_ORDER=tavily,brave,searxng
 SEARCH_MAX_RESULTS=8
 SEARCH_ENABLE_SCRAPERS=false
 SEARCH_CACHE_TTL_SECONDS=120
+
+# --- optional grounded answers (web_answer) --------------------------------
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-flash
+SEARCH_SYNTHESIS_TIMEOUT_MS=45000
+SEARCH_SYNTHESIS_REASONING=false
 
 # --- timeouts --------------------------------------------------------------
 SEARCH_FAST_TIMEOUT_MS=12000

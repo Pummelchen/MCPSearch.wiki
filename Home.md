@@ -14,7 +14,8 @@ clients reliable public-web search and page fetching over stdio.
 | Transport | MCP over stdio (default) and Streamable HTTP (opt-in) |
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9, plus Jina for page extraction |
-| Tests | 256, no network required |
+| Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
+| Tests | 287, no network required |
 | License | MIT |
 
 ---
@@ -50,16 +51,24 @@ clients reliable public-web search and page fetching over stdio.
    is returned as an error.
 3. **Rank fusion, never score comparison.** A Tavily score of 0.87 and an Exa score of
    0.87 do not mean the same thing.
-4. **stdout is protocol-only.** Every diagnostic goes to stderr, asserted by a test.
-5. **No credential is logged or persisted.**
+4. **Grounded, never generated.** The optional answer layer may cite only documents the
+   search actually fetched, and abstains when they do not answer the question.
+5. **stdout is protocol-only.** Every diagnostic goes to stderr, asserted by a test.
+6. **No credential is logged or persisted.**
 
-### The three tools
+### The four tools
 
 | Tool | Purpose |
 | --- | --- |
 | `web_search` | Search the public web; ranked, deduplicated, source-attributed results |
 | `web_open` | Fetch one public URL and return readable text |
+| `web_answer` | Search, then answer **only** from those results, with citations |
 | `web_search_status` | Per-provider configuration and health for operators |
+
+`web_answer` is opt-in (`DEEPSEEK_API_KEY`) and is not a search provider: the answering
+model has no web access, so it can only ever cite documents the search already fetched.
+Without the key, and when results do not answer the question, it says so rather than
+filling the gap.
 
 ### Search modes
 

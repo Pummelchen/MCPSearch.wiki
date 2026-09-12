@@ -121,7 +121,7 @@ Notes:
 - `require_approval` defaults to requiring approval for every MCP call, so set
   `"never"` for unattended use.
 - `allowed_tools` can filter by tool name, or by `read_only`, which matches the server's
-  `readOnlyHint` annotations. All three tools are honestly annotated `readOnlyHint: true`
+  `readOnlyHint` annotations. All four tools are honestly annotated `readOnlyHint: true`
   and `destructiveHint: false`, so a read-only filter admits them.
 - OpenAI's own client currently negotiates MCP `2025-06-18`; this server accepts that,
   and also `2025-03-26`, `2025-11-25`, and `2024-11-05`.

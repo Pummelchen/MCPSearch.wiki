@@ -193,6 +193,29 @@ limit.
 5. Add contract tests: happy path, malformed body, `429`, auth failure, `5xx`,
    cancellation, and no credential leakage.
 
+## Not a provider: grounded answer synthesis
+
+`web_answer` uses a language model, and it is worth being explicit about why it is **not**
+listed above and does not implement `SearchProvider`.
+
+It cannot search. It has no web access and no retrieval of its own, so as a provider it
+would return plausible text with no real URLs — precisely the failure this project exists
+to avoid. Measured, asked for the newest macOS it answered *"26.4.1"* while the machine
+ran **26.6.2**; asked for a current price unaided it either refuses or confabulates.
+
+Used correctly it is genuinely useful, because the one thing it cannot do is also what
+makes it safe: given **only** already-fetched results it cannot cite a document that was
+never retrieved. `AnswerSynthesizer` therefore sits beside the orchestrator rather than
+inside the registry, never appears in fusion, and has its own timeout because generative
+traffic is a different class from a search request.
+
+The division of labour is the interesting part:
+
+| Component | Supplies | Fails by |
+| --- | --- | --- |
+| Search providers | Real documents, ranked and fused | Returning nothing |
+| Answer synthesis | Prose grounded in those documents | Abstaining (`INSUFFICIENT`) |
+
 ## Research notes
 
 `docs/provider-api-notes.md` in the repository records the API research behind these
