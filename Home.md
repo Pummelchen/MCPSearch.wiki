@@ -14,7 +14,7 @@ clients reliable public-web search and page fetching over stdio.
 | Transport | MCP over stdio (default) and Streamable HTTP (opt-in) |
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9, plus Jina for page extraction |
-| Tests | 179, no network required |
+| Tests | 256, no network required |
 | License | MIT |
 
 ---

@@ -10,8 +10,8 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 216 (plus 7 opt-in live tests) |
-| Runtime | ~6 seconds |
+| Tests | 256 (plus opt-in live tests, skipped without a real key) |
+| Runtime | ~21 seconds |
 | External network | **not required** |
 | Warnings | none, from a clean build |
 

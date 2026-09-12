@@ -134,6 +134,13 @@ A best-effort adapter over an undocumented public interface. **Disabled by defau
   unwrapped before use, so a model never receives a redirect wrapper.
 - Parsing is selector-first with a structural fallback, and fails cleanly when the
   markup changes.
+- **The engine is reachable or not depending entirely on where the process runs.** From a
+  clean egress it answered **10 of 10** queries; from a network that blocks it by DNS it
+  never answers at all. DuckDuckGo also publishes **no AAAA record**, so IPv6 cannot route
+  around the problem. See [Self-Hosting](Self-Hosting) for the measured per-egress table.
+- It is *more* capable than SearXNG's own DuckDuckGo engine on the same connection:
+  that engine drives DuckDuckGo with scripted form POSTs and is CAPTCHA-challenged even
+  from an egress where this adapter returns results.
 
 ## Startpage
 

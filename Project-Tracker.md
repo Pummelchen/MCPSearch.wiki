@@ -8,8 +8,9 @@ Working record for MCPSearch: what is open, what was observed, and why decisions
 made. Updated after each push.
 
 **Last updated:** commit `b2a6b82`. Suite at **256 tests**, clean build warning-free.
-Last investigation: whether node-specific public IPv6 could restore the engines blocked by
-IP.
+Last investigation: why engines fail from the node egress, which turned out to be DNS
+poisoning for DuckDuckGo (correcting an earlier note that blamed IP reputation) plus a
+separate fault in SearXNG's own DuckDuckGo engine.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. [Observations](#observations) are measurements and
@@ -129,62 +130,73 @@ a reboot the Mac's instance stays down until Docker is started by hand.
 
 **Action:** register the daemon for login on this machine too, or note it as expected.
 
-### ISSUE-9 — The cluster cannot supply independent public IPs, so blocked engines stay blocked
+### ISSUE-9 — The cluster cannot supply independent public IPs, and the block is DNS-based anyway
 
 **Severity:** informational (architectural, not fixable locally) · **Area:** self-hosting
 
-Measured, after an earlier write-up of this item conflated two different kinds of
-address.
+Measured per node, with each account matching its hostname (`node1@node1`, …):
 
-**Tailscale gives each machine its own IPv4, IPv6 and MagicDNS name** — that part is
-true and is why the instances are reachable:
-
-| Machine | Tailscale v4 (private) | Tailscale v6 (private) | MagicDNS |
+| Machine | Public egress v4 | Public egress v6 | Exit node |
 | --- | --- | --- | --- |
-| this Mac | 100.101.16.45 | fd7a:115c:a1e0::8932:102d | macbook-ab.tail1c3b90.ts.net |
-| node1 | 100.66.125.48 | fd7a:115c:a1e0::2701:7d4b | node1.tail1c3b90.ts.net |
-| node2 | 100.97.158.87 | fd7a:115c:a1e0::e301:9e91 | node2.tail1c3b90.ts.net |
-| node3 | 100.114.69.128 | fd7a:115c:a1e0::7f01:45af | node3.tail1c3b90.ts.net |
-| node4 | 100.80.144.76 | fd7a:115c:a1e0::8a01:9096 | node4.tail1c3b90.ts.net |
+| this Mac | 91.99.176.243 | 2a01:4f8:c17:ecab::1 | `deltasona` (Germany) |
+| node1 | 182.253.9.73 | 2404:8000:1060:3a62:396e:cf18:6055:8576 | none |
+| node2 | 182.253.9.73 | 2404:8000:1060:3a62:5c1d:ccbb:f747:bad7 | none |
+| node3 | 182.253.9.73 | 2404:8000:1060:3a62:1d40:4136:97c9:2dcd | none |
+| node4 | 182.253.9.73 | 2404:8000:1060:3a62:50d6:2095:2b0b:2f36 | none |
 
-Those are **overlay** addresses: routable inside the tailnet, not on the public internet.
-What a search engine sees is the egress, which is a different thing:
+The Tailscale overlay addresses (100.x, `fd7a:…`) are a separate thing again and are how
+the instances are *reached*, not what an engine *sees*.
 
-| Machine | Public egress v4 | Public egress v6 |
-| --- | --- | --- |
-| this Mac | 91.99.176.243 (via the German exit node) | 2a01:4f8:c17:ecab::1 |
-| node1–4 | **182.253.9.73 (all four)** | 2404:8000:1060:3a62:… (distinct per node) |
+The nodes hold **distinct public IPv6**, and IPv6 egress works — but it is useless as an
+independence lever, because DuckDuckGo publishes **no AAAA record** (`html.duckduckgo.com`
+is a CNAME to `duckduckgo.com`, A `40.114.177.156` only). Every node therefore reaches it
+over IPv4 from the same `182.253.9.73`.
 
-The nodes do have **distinct public IPv6**, and IPv6 egress works from them (verified:
-301/302/200 against Cloudflare, Google DNS and `api64.ipify.org`). That looked like a free
-route to per-node independence. **It is not, because DuckDuckGo publishes no AAAA record
-at all** — `html.duckduckgo.com` is a CNAME to `duckduckgo.com`, which has only
-`A 40.114.177.156`. Every node therefore reaches it over IPv4 from the same
-`182.253.9.73`. The distinct IPv6 is real but useless for this engine.
+**The earlier write-up called this IP reputation. That was wrong, and the correction
+matters because it changes what is fixable.** Pinning the real address bypasses the
+problem entirely, from the node, without leaving the LAN:
 
-Two further confirmations from the same probe: the ISP's resolver answers AAAA queries
-with an RPZ placeholder (`rpz.biznet.`), i.e. DNS-level policy; and DuckDuckGo fails over
-IPv4 from this Mac with a CAPTCHA and from the nodes with an SSL error, so the block is
-reputation-based rather than a protocol problem.
+```
+dig html.duckduckgo.com            -> rpz.biznet. / 202.169.44.80   (serves nothing)
+dig @8.8.8.8 html.duckduckgo.com   -> 202.169.44.80                 (hijacked too)
+dig @1.1.1.1 html.duckduckgo.com   -> 202.169.44.80                 (hijacked too)
+curl --resolve html.duckduckgo.com:443:40.114.177.156 ... -> HTTP 200, "swift at DuckDuckGo"
+```
 
-**Action:** none available locally. Options, with their real costs: put one node on a
-different network (a phone hotspot is free and is the decisive experiment); use multiple
-paid Tailscale exit nodes; or run a residential proxy pool. Each gives a different IPv4.
-A mobile-hotspot test would settle whether IP reputation is the cause at all.
+So the Indonesian ISP blocks DuckDuckGo by **poisoning the name for every resolver**, not
+by refusing the address. `www.bing.com` and `search.brave.com` resolve normally and both
+answer HTTP 200 from the node.
 
-> Note: `deploy/provision-node.sh` and the monitor use these Tailscale addresses as
+The second, independent fault is SearXNG's own engine: even from the Mac's clean German
+egress, where a plain GET returns results, SearXNG logs
+`SearxEngineCaptchaException: CAPTCHA (wt-wt)` and `curl_cffi ... SSLError`, because its
+DuckDuckGo engine uses scripted form POSTs. That is request shape, not IP.
+
+**Action:** no action needed for correctness — the Mac's egress serves DuckDuckGo
+**10/10** through our own adapter, which does not share SearXNG's fault. If a node ever
+needs DuckDuckGo, pin the verified address in the container with an `extra_hosts` entry
+(node-local, no `/etc/resolv.conf` change), and accept that the pinned address needs
+maintenance. Giving the nodes genuinely independent public IPv4 remains impossible while
+they stay on this LAN; distinct IPv6 does not help because the engines do not publish AAAA.
+
+> Note: `deploy/provision-node.sh` and the monitor use the Tailscale addresses as
 > reachability, not as egress. The distinction above does not change that.
 
 ### ISSUE-10 — node5 is unprovisioned
 
 **Severity:** low · **Area:** deployment
 
-`node5@100.99.92.66` rejects key authentication with
-`Permission denied (publickey,password,keyboard-interactive)`, while node1–4 accept the
-same key and username pattern. The host is reachable over Tailscale, so this is an
-account or key-authorisation difference rather than a network problem.
+`node5@100.99.92.66` rejects authentication with
+`Permission denied (publickey,password,keyboard-interactive)`.
 
-**Action:** confirm the correct account or install the public key, then provision it.
+This was assumed to be explained by the shared-login mistake on node1–4, where the account
+**matches the hostname** (`node1@node1`, …). **That hypothesis is now disproved:** `node5`,
+`andreborchert` and `admin`, each with the node1–4 password, are all rejected. node5 is
+therefore a genuinely different machine state, not a naming mistake.
+
+**Action:** needs a fact only an operator has — the correct account, or a password reset,
+or the public key installed. Until then node5 stays out of the cluster; the other four and
+the Mac do not depend on it.
 
 ### ISSUE-11 — The SearXNG image is not pinned
 
@@ -243,12 +255,32 @@ through. Both matter, for different things: the overlay is how the instances are
 the egress is what an engine sees and blocks on. Four machines on one router share one
 public IPv4 no matter how many overlay addresses they hold.
 
-### Engine availability from this network
+### Engine availability by egress
+
+Requesting each engine directly with a browser user agent, which separates "the engine
+refused us" from "our client is wrong":
+
+| Engine | this Mac (Germany) | node1 (Indonesia) |
+| --- | --- | --- |
+| DuckDuckGo | **HTTP 200, real results** | HTTP 000 — name poisoned (`rpz.biznet.`) |
+| Bing | HTTP 200 | HTTP 200 |
+| Brave | HTTP 200 | HTTP 200 |
+| Mojeek | — | HTTP 200, CAPTCHA page |
+| Startpage | HTTP 200 | HTTP 200, challenge page |
+
+Through **SearXNG** the picture differs from the direct one, which is the single most
+useful thing learned here: SearXNG's DuckDuckGo engine is CAPTCHA-challenged even from
+the clean German egress, its Bing engine returns "HTTP connection error" from the
+Indonesian egress while a plain `curl` to Bing succeeds there, and Brave answers from
+both. A SearXNG engine failing therefore does **not** mean the network is at fault.
 
 - **Google CSE and Brave** contribute everywhere, about 20 results each.
-- **DuckDuckGo is CAPTCHA-blocked** from this Mac and errors from the nodes' egress.
-  SearXNG reports this in `unresponsive_engines`, which is why the monitor surfaces it.
-- **Brave rate limits per IP**: rapid successive queries returned "too many requests".
+- **Brave rate limits per IP**: rapid successive queries returned "too many requests",
+  and it is measurably less reliable from the nodes than from the Mac.
+- **DuckDuckGo** is the one engine that works from the Mac's egress and nowhere else:
+  our own adapter returned **10/10** there, against SearXNG's persistent CAPTCHA.
+- Instances report `unresponsive_engines` per request, which is why the monitor surfaces
+  it — but the same query can succeed on a retry, so a single entry is not a verdict.
 
 ### Fusion
 
@@ -266,6 +298,10 @@ public IPv4 no matter how many overlay addresses they hold.
   0.98s, this Mac 1.32s per query, because their VMs are otherwise idle.
 - The server accepts **one `SEARXNG_BASE_URL`** at a time, so the extra instances are a
   choice of endpoint, not parallel fan-out.
+- **Instance configuration is genuinely identical** — all five report the same 15 enabled
+  engines out of 267 known. Earlier per-instance engine differences were per-request
+  flakiness, not drifted config, so a "which instance is better configured" hunt is wasted
+  effort. What differs is reach, and that follows the egress.
 - `mcps-mon --probe` costs one credit per keyed provider per refresh. A 10s interval
   would spend ~360 credits/hour and exhaust a 1000-credit month in under three hours,
   which is why a 60s floor now applies.
@@ -281,6 +317,9 @@ Each of these presented as something else during the node rollout:
 | `docker: command not found` after a successful install | lima's `docker.lima` already occupies the name, so linking is skipped |
 | Every pull fails: `docker-credential-desktop: executable file not found` | A leftover `~/.docker/config.json` points at the Desktop credential helper |
 | `ssh -n host 'bash -s' < script` runs nothing, exit 0 | `-n` redirects stdin from `/dev/null`, so the script is never fed in |
+| SSH to a node refuses a password that works elsewhere | Each node's account **matches its hostname** (`node1@node1`); there is no shared login |
+| `dig` returns `rpz.biznet.` for a public hostname | The ISP blocks that name by DNS policy, and it answers the same for 8.8.8.8 and 1.1.1.1, so changing the resolver does not help |
+| A domain resolves and answers `curl` from the host, but not from inside a container | Check whether the failure is the resolver or the request shape before blaming the container network |
 
 ---
 

@@ -23,6 +23,8 @@ export SEARXNG_BASE_URL=http://100.66.125.48:8888
 
 ## Provisioning a node
 
+Each node's account matches its hostname — `node1` on `node1`, and so on:
+
 ```bash
 ssh node1@node1.local 'SUDO_PASSWORD=... bash -s' < deploy/provision-node.sh
 ```
@@ -50,27 +52,108 @@ node.
 
 | Property | Result |
 | --- | --- |
-| Instances healthy | 5 of 5 |
-| Engines contributing | Google CSE (20) and Brave (20) everywhere |
+| Instances healthy | 5 of 5, all answering `format=json` |
+| Engines enabled | 15 per instance, identical configuration |
+| Engines that contribute | Google CSE (20) and Brave (20) everywhere |
 | Provider latency | node1 0.48 s, node3 0.98 s, this Mac 1.32 s per query |
 | Resilience | 25/25 queries with 0 failures alongside Tavily |
 
 Node instances are *faster* than the local one, because their VMs are otherwise idle.
 
+Engine counts taken straight from each instance look identical (same 267 engines known,
+same 15 enabled), but what an instance actually *contributes* is not. On the Indonesian
+egress Brave answers and Bing does not; on the German egress both do. Treat the instance
+list as a pool of endpoints with different reach, not as interchangeable replicas — and
+read the table below as two separate questions, since a direct request and the same
+request made by SearXNG do not always agree.
+
+`--resolve`-style pinning aside, there is no way to give the four nodes separate public
+IPv4 addresses while they remain on this LAN, and IPv6 cannot substitute because the
+engines that matter do not publish AAAA records.
+
+## Egress, and why an engine can fail for two different reasons
+
+Each machine leaves the network by its own path. Nothing is routed through a cluster-wide
+exit node:
+
+```
+this Mac  -> 91.99.176.243   (Tailscale exit node "deltasona", Germany)
+node1..4  -> 182.253.9.73    (one shared address, Indonesia; no exit node configured)
+```
+
+The nodes do hold **distinct public IPv6** addresses and IPv6 egress works, but that buys
+nothing here: DuckDuckGo publishes **no AAAA record at all**, so every node reaches it
+over IPv4 from the same `182.253.9.73`.
+
+Measured per engine, requesting directly with a browser user agent:
+
+| Engine | this Mac (Germany) | node1 (Indonesia) |
+| --- | --- | --- |
+| DuckDuckGo | HTTP 200, real results | **HTTP 000** (name poisoned, see below) |
+| Bing | HTTP 200 | HTTP 200 |
+| Brave | HTTP 200 | HTTP 200 |
+| Mojeek | — | HTTP 200, CAPTCHA page |
+| Startpage | HTTP 200 | HTTP 200, challenge page |
+
+Going through **SearXNG** instead, on the same two egresses, gives a different answer again
+— which is the most useful thing to take away from this:
+
+| Through SearXNG | this Mac (Germany) | node1 (Indonesia) |
+| --- | --- | --- |
+| DuckDuckGo | captcha / SSL error | unresponsive |
+| Bing | 10 results | **HTTP connection error**, though `curl` to Bing succeeds |
+| Brave | 20 results | 20 results |
+| Google CSE | 20 results | 20 results |
+
+A SearXNG engine reporting failure therefore does **not** prove the network is blocked;
+it may be the engine's own request shape. Check directly before drawing conclusions.
+
+So "DuckDuckGo is blocked" is really **two unrelated faults**, and only one of them is
+about the network path:
+
+1. **The Indonesian ISP poisons the name.** `dig html.duckduckgo.com` returns
+   `rpz.biznet.` with `202.169.44.80`, an address that serves nothing — hence HTTP 000.
+   This is DNS policy, and it is applied **to every resolver including 8.8.8.8 and
+   1.1.1.1**, so it is transparent interception, not a resolver preference anyone can
+   change by editing `/etc/resolv.conf`. Only other names are affected: `www.bing.com`
+   and `search.brave.com` resolve normally.
+2. **SearXNG's DuckDuckGo engine is challenged even from a clean address.** From this
+   Mac's German egress — where a plain GET returns results — SearXNG still reports
+   `SearxEngineCaptchaException: CAPTCHA (wt-wt)` and `curl_cffi ... SSLError`. Its
+   engine drives DuckDuckGo through scripted form POSTs, which is what gets
+   fingerprinted. This is a *request-shape* problem, not an IP-reputation problem.
+
+Because fault 1 is DNS and not routing, it can be worked around **without leaving the
+LAN**. Pinning the real address bypasses the poisoned resolver entirely, verified from
+node1:
+
+```bash
+curl --resolve html.duckduckgo.com:443:40.114.177.156 \
+     -A "$BROWSER_UA" 'https://html.duckduckgo.com/html/?q=swift'
+# HTTP 200, 27 976 bytes, <title>swift at DuckDuckGo</title>
+```
+
+The container equivalent is a static mapping, which is node-local and does not touch
+`/etc/resolv.conf`:
+
+```yaml
+    extra_hosts:
+      - "html.duckduckgo.com:40.114.177.156"
+      - "duckduckgo.com:40.114.177.156"
+```
+
+Note the trade-off: a hard-pinned address must be maintained, and fault 2 means the
+SearXNG *engine* may still be challenged even once the name resolves. Our own
+DuckDuckGo adapter does not have fault 2 — driven from a clean egress it returned
+**10 of 10** queries.
+
 ## What this does not achieve
 
 **Nodes do not have independent egress IPs.** All four sit behind one NAT and share a
-single address:
-
-```
-this Mac  -> 91.99.176.243   (Tailscale exit node, Germany)
-node1..4  -> 182.253.9.73    (one shared address, Indonesia)
-```
-
-The original idea was that engines block by IP, so separate instances would recover
-indexes lost from a single address. That does not happen: DuckDuckGo fails from **both**
-egress points, with a CAPTCHA from the German exit and a connection error from the
-Indonesian one. Four instances behind one address add redundancy, not reach.
+single address, so four instances behind it add redundancy and throughput, not reach.
+The original idea was that engines block by IP and separate instances would recover
+indexes lost from one address; the measurements above show the blocking that actually
+occurs here is **name-based**, so extra nodes were never going to help.
 
 **No independent index either.** Every instance queries the same upstream engines, so
 this is aggregation, not a search index of our own. A genuine independent index needs

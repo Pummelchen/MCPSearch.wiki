@@ -146,10 +146,12 @@ The two things that break, and why the check covers them:
 
 **What self-hosting does and does not give you.** It removes the vendor key, gives you
 configuration control, and keeps traffic on your own machine. It does **not** grant
-unlimited upstream access: engines rate limit your IP independently of the instance.
-Measured here, Brave reported "too many requests" and DuckDuckGo "CAPTCHA" under rapid
-querying, leaving Google CSE carrying most results. Treat it as a better no-key fallback,
-not as an unlimited index.
+unlimited upstream access: engines rate limit your IP independently of the instance, and
+some networks block an engine at the DNS level before a connection is ever attempted.
+Measured here, Brave reported "too many requests" and SearXNG's DuckDuckGo engine reported
+"CAPTCHA" under rapid querying, leaving Google CSE carrying most results. Treat it as a
+better no-key fallback, not as an unlimited index. Which engines answer also depends on
+the network the instance runs on — see [Self-Hosting](Self-Hosting).
 
 Measured over 25 queries in balanced mode alongside Tavily: SearXNG participated in
 **25/25 with 0 failures** at 4.1 s/query, whereas the free Parallel tier exhausted its
