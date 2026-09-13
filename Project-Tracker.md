@@ -7,9 +7,10 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `bc56236` on `main`. Suite at **368 tests** (6 of them
+**Last updated:** implementation `901fc81` on `main`. Suite at **368 tests** (6 of them
 opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key), clean build
-warning-free. The wiki revision is deliberately no longer inlined here: a page cannot name
+warning-free. **CI is green at this commit:** run `34726601585` passed every step,
+including the stdio and Streamable HTTP smoke tests and the hermeticity re-run. The wiki revision is deliberately no longer inlined here: a page cannot name
 the commit that contains it, and the previous pointer was one commit stale every time.
 Last work: closed the test-coverage gap — contract tests for every adapter, the HTTP
 transport, the fetch fallback chain and both probes — which uncovered two real defects,
@@ -36,7 +37,7 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green pending the current run.** CI was red at `41d5693` on the stale smoke-test tool list (ISSUE-14), fixed by `de63b81`. The run for the new HEAD `bc56236` was **in progress** when this page was checked; the interim runs were cancelled by `cancel-in-progress`, so no completed green run for the corrected suite has been observed yet. HEAD was verified locally at 368 tests, 6 skipped, 0 failures |
+| CI | **Green.** Run `34726601585` for `901fc81` passed every step: debug build, 368-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
 
 ---
 
@@ -184,7 +185,8 @@ Dependencies, merges and deliberate exclusions are recorded in the
 1. **Fix the stale smoke-test tool list.** `scripts/mcp_smoke.py` must require the four
    documented tools. *Done when:* both smoke modes pass locally against a fresh release
    build and CI is green at the new HEAD, including the previously unreachable steps.
-   **Done (`de63b81`):** both modes pass locally; CI confirmation is the pending run.
+   **Done (`de63b81`):** both modes pass locally, and run `34726601585` confirms them
+   green in CI, including the HTTP phase that had never run since `web_answer` landed.
 2. **Stop duplicating the tool list.** Keep the authoritative assertion in
    `StdioServerTests`/`SchemaCompatibilityTests`; have the Python script require the four
    documented tools and their schemas rather than owning an exhaustive set. *Done when:*
