@@ -199,7 +199,9 @@ pull request to `main`:
    `/health`, drives a full stateful session over SSE, and checks that requests
    without a session, without SSE in `Accept`, and from a cross-origin page are refused
 6. `python3 scripts/monitor_tty_smoke.py` — drives the interactive dashboard through a
-   pseudo-terminal: keys, colour, cursor control and clean exit
+   pseudo-terminal: keys, colour, cursor control, and that quitting (or an external
+   `SIGINT`/`SIGTERM`) leaves the line discipline canonical and echoing again; it also feeds
+   a SearXNG-shaped instance escape sequences in an engine name and asserts none reach the tty
 7. `swift test` **again with provider credentials present**, proving hermeticity
 
 The toolchain version is asserted before anything else, because a
