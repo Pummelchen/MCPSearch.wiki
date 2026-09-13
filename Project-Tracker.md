@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `f929436` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E, and CI triggers only on `main` pushes/PRs, so every gate reported for this branch was run locally.
+**Last updated:** audit branch `audit/2026-09-13` at `1cfb804` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) at `3dee92f` passed both jobs, including the new gates — branch pushes trigger nothing, so that run was dispatched by hand.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 15 closed (A01, A02, A03, A06, A07, A08, A09, A11, B01, B02, B04, B05, B06, B07, B08); 100 open |
+| C — fix → test → audit | in progress: 17 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B04, B05, B06, B07, B08, B38); 98 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **15 DONE, 100 START, 0 BLOCKED.**
+`B103` found while fixing B04. **17 DONE, 98 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -54,6 +54,8 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | A09 (S3) | The insecure-WebSocket finding was a rejection fixture; waived in writing on that one line | `bc00d8e` |
 | A08 (S3) | `urlopen` on runtime-built URLs in both Python harnesses; both now assert the destination first | `1e62c21` |
 | A07 (S3) | Homebrew was installed by piping a remote script into a shell; now downloaded and checked against a pinned digest | `f83b50e` |
+| A10 (S1) | CI had no gates: now warnings-as-errors, a coverage floor, formatter, linter, type checker and every scanner, with a dispatched run green on the branch | `3dee92f` |
+| B38 (S3) | The CI job token kept the repository default scope; it is now `contents: read` | `0bf6a89` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
@@ -81,7 +83,7 @@ Full record: `AUDIT/ledger.md`, section A01.
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green.** Run `34732076012` for `f3dd8d9` passed every step: debug build, 371-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
+| CI | **Green on `main`** (run `34732076012`) and **green on the audit branch** (run `34735662690`, both jobs, all new gates). The branch run had to be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
 
 ---
 
