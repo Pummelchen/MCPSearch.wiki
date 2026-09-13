@@ -7,15 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `f3dd8d9` on `main`. Suite at **371 tests** (6 of them
-opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key), clean build
-warning-free. **CI is green at this commit:** run `34732076012` passed every step,
-including the stdio and Streamable HTTP smoke tests and the hermeticity re-run. The wiki revision is deliberately no longer inlined here: a page cannot name
-the commit that contains it, and the previous pointer was one commit stale every time.
-Last work: closed the test-coverage gap — contract tests for every adapter, the HTTP
-transport, the fetch fallback chain and both probes — which uncovered two real defects,
-then extended resold-provenance folding and reconciled the README and research note. See
-[Recently resolved](#recently-resolved).
+**Last updated:** audit branch `audit/2026-09-13` at `840ae68` — Phases A–D of the pre-production audit are complete and Phase C (fix → test → audit) is in progress. `main` is **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -25,6 +17,37 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 [Recently resolved](#recently-resolved) is the audit trail.
 
 ---
+
+## Pre-production audit (in progress)
+
+A 12-section audit brief is being worked on the branch `audit/2026-09-13`. `main` is untouched
+until Phase E passes.
+
+| Phase | State |
+| --- | --- |
+| A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
+| B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
+| C — fix → test → audit | in progress: A01 and PLACEHOLDER-1 fixed in `199a962`; 111 tasks open |
+| D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
+| E — verification on an independent host | not started |
+
+**Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
+field); this page mirrors it. 113 tasks: `A01`–`A12` from the first enumeration and `B01`–`B101`
+folded from the five audit passes (17 duplicate reports merged). **2 DONE, 111 START, 0 BLOCKED.**
+
+**Numbers right now.** Suite **390 tests, 6 skipped, 0 failures** (baseline 371 — the 19 added
+tests are A01's regressions); debug and release builds warning-free; **AddressSanitizer clean**,
+where it aborted the process before A01's fix; ThreadSanitizer clean. Coverage, linters and
+scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
+
+**A01, the one S0 fixed so far.** A page nested a few thousand elements deep killed the server
+process — reachable from one `web_open` call against a hostile URL — because `SwiftSoup` parses
+recursively on a Swift concurrency cooperative task. Fixed with a 512-level nesting bound
+(`MarkupDepth`), a rejection of bodies that are not markup at all on the scraper path, and by
+parsing on a dedicated 8 MiB-stack thread (`LargeStackParse`). Measured before: SIGBUS at 5 000
+levels on the scraper path and 20 000 through `web_open`; after: ASan and the full suite green.
+Full record: `AUDIT/ledger.md`, section A01.
+
 
 ## Status at a glance
 
