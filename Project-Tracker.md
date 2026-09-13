@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `26c0d71` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) passed both jobs with the new gates (branch pushes trigger nothing, so it was dispatched by hand).
+**Last updated:** audit branch `audit/2026-09-13` at `89f923a` — Phases A–D complete, Phase C underway (19 of 115 tasks closed, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) passed both jobs with the new gates; a second dispatch is verifying the per-session HTTP transport.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 18 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B04, B05, B06, B07, B08, B36, B38); 97 open |
+| C — fix → test → audit | in progress: 19 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B03, B04, B05, B06, B07, B08, B36, B38); 96 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **18 DONE, 97 START, 0 BLOCKED.**
+`B103` found while fixing B04. **19 DONE, 96 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -57,6 +57,7 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | A10 (S1) | CI had no gates: now warnings-as-errors, a coverage floor, formatter, linter, type checker and every scanner, with a dispatched run green on the branch | `3dee92f` |
 | B38 (S3) | The CI job token kept the repository default scope; it is now `contents: read` | `0bf6a89` |
 | B36 (S3) | `.gitignore` missed the profile/coverage/byte-code output the documented runs produce | `26c0d71` |
+| B03 (S1) | The HTTP transport served exactly one MCP session per process, and it could never be released | `89f923a` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
@@ -78,7 +79,7 @@ Full record: `AUDIT/ledger.md`, section A01.
 | Area | State |
 | --- | --- |
 | MCP server (stdio) | Working; 371 hermetic tests plus live verification against Tavily and DeepSeek |
-| HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7) |
+| HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7). One session per client since the audit: each `initialize` gets its own server and transport, and `DELETE` releases it (B03) |
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
