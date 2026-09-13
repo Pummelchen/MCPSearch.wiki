@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `8edefe6` — Phases A–D are complete and Phase C (fix → test → audit) is underway. `main` is still **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E, and note that CI triggers only on `main` pushes and PRs, so every gate reported for this branch was run locally.
+**Last updated:** audit branch `audit/2026-09-13` at `f929436` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E, and CI triggers only on `main` pushes/PRs, so every gate reported for this branch was run locally.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 11 closed (A01, A02, A03, A06, B01, B02, B04, B05, B06, B07, B08), 1 in progress (A11), 103 open |
+| C — fix → test → audit | in progress: 15 closed (A01, A02, A03, A06, A07, A08, A09, A11, B01, B02, B04, B05, B06, B07, B08); 100 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **11 DONE, 1 PROGRESS (A11), 103 START, 0 BLOCKED.**
+`B103` found while fixing B04. **15 DONE, 100 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -50,12 +50,15 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | A06 (S2) | The five secret-scan findings were one synthetic test literal; the working tree is clean and history is waived in writing | `bc86e08` |
 | A02 (S2) | No formatter configuration, so the tool's 2-space default was the only style on record: 19 155 diagnostics | `68a7104` |
 | A03 (S2) | No lint configuration: 504 SwiftLint findings, 27 of them in SwiftPM-generated code, hiding 17 real ones | `b9dfbbd` |
-| A11 (S2) | Python had no repository-owned tooling config; ruff and pyright are now explicit (**improving**: pyright strict still open) | `3ac18fe` |
+| A11 (S2) | Python had no repository-owned tooling config: ruff rules and pyright are now explicit, and pyright runs at **strict** with 0 errors | `3ac18fe`, `b313531` |
+| A09 (S3) | The insecure-WebSocket finding was a rejection fixture; waived in writing on that one line | `bc00d8e` |
+| A08 (S3) | `urlopen` on runtime-built URLs in both Python harnesses; both now assert the destination first | `1e62c21` |
+| A07 (S3) | Homebrew was installed by piping a remote script into a shell; now downloaded and checked against a pinned digest | `f83b50e` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
-is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too. Coverage, linters and
+is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too, pyright runs at **strict** with 0 errors, and **semgrep reports 0 findings with no exclusion anywhere**. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
 
 **A01, the one S0 fixed so far.** A page nested a few thousand elements deep killed the server
