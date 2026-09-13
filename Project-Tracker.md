@@ -7,9 +7,9 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `170fd6f` on `main`. Suite at **369 tests** (6 of them
+**Last updated:** implementation `5d655dd` on `main`. Suite at **371 tests** (6 of them
 opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key), clean build
-warning-free. **CI is green at this commit:** run `34728695040` passed every step,
+warning-free. **CI is green at this commit:** run `34729913601` passed every step,
 including the stdio and Streamable HTTP smoke tests and the hermeticity re-run. The wiki revision is deliberately no longer inlined here: a page cannot name
 the commit that contains it, and the previous pointer was one commit stale every time.
 Last work: closed the test-coverage gap — contract tests for every adapter, the HTTP
@@ -37,7 +37,7 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green.** Run `34728695040` for `170fd6f` passed every step: debug build, 369-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
+| CI | **Green.** Run `34729913601` for `5d655dd` passed every step: debug build, 371-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
 
 ---
 
@@ -611,6 +611,7 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| A redirected `mcps-mon` frame was padded to an assumed 120x40 screen, so piped output carried a block of blank lines and the provider and node sections were capped to that height (a provider could be hidden behind "… N more"); the piped path now emits its content in full | `5d655dd` |
 | The monitor's name columns ran into the next one when a provider or node name was truncated (`Open Web Se…aggregator`); seen only by running the dashboard against the live cluster, now separated and covered by a test | `170fd6f` |
 | Reconciled the README and the compatibility research note: test count, no-key route count, and the human-readable text block instead of a prescribed JSON mirror of `structuredContent` | `bc56236` |
 | Fixed two defects the new tests found, and extended resold-provenance folding to Open Web Search: the monitor's node probe read `unresponsiveEngines` while SearXNG emits `unresponsive_engines`, so its unavailable-engine column was always empty; `OpenWebSearchProvider` documented a bare top-level JSON array it could not decode | `5afa7a7` |

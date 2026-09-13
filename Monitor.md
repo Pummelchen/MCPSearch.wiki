@@ -101,6 +101,12 @@ escapes, so it can be redirected or run in a script:
 swift run mcps-mon --iterations 1 --no-colour   # one plain snapshot
 ```
 
+A redirected frame is **not** sized for a screen: it carries exactly its content, with no
+blank filler and no section capped to an assumed height. The dashboard pads and caps when
+it is drawing to a terminal, so the footer sits at the bottom of the display; a frame in a
+file or a pipe has no display to fill, and silently hiding a provider behind "… N more"
+would be the worse surprise.
+
 ## Where the code lives
 
 | Path | Contents |
