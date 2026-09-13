@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `1cfb804` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) at `3dee92f` passed both jobs, including the new gates — branch pushes trigger nothing, so that run was dispatched by hand.
+**Last updated:** audit branch `audit/2026-09-13` at `26c0d71` — Phases A–D complete, Phase C underway. `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) passed both jobs with the new gates (branch pushes trigger nothing, so it was dispatched by hand).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 17 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B04, B05, B06, B07, B08, B38); 98 open |
+| C — fix → test → audit | in progress: 18 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B04, B05, B06, B07, B08, B36, B38); 97 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **17 DONE, 98 START, 0 BLOCKED.**
+`B103` found while fixing B04. **18 DONE, 97 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -56,6 +56,7 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | A07 (S3) | Homebrew was installed by piping a remote script into a shell; now downloaded and checked against a pinned digest | `f83b50e` |
 | A10 (S1) | CI had no gates: now warnings-as-errors, a coverage floor, formatter, linter, type checker and every scanner, with a dispatched run green on the branch | `3dee92f` |
 | B38 (S3) | The CI job token kept the repository default scope; it is now `contents: read` | `0bf6a89` |
+| B36 (S3) | `.gitignore` missed the profile/coverage/byte-code output the documented runs produce | `26c0d71` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
