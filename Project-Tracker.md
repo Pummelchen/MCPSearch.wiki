@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `761966b` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (31 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Ctrl-C now quits the dashboard cleanly (B10, half done); an externally delivered SIGINT/SIGTERM still leaves the terminal raw (B107, open). CI is verifying.
+**Last updated:** audit branch `audit/2026-09-13` at `fa6681f` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (31 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Ctrl-C quits the dashboard cleanly (B10); external signals still leave the terminal raw (B107, open) — the dispatch-source approach for it segfaults before the first frame in a clean build, so B107 records the dead end and the `sigaction` alternative.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
