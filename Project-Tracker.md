@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `b62731c` — Phases A–D complete, all S0/S1/S2 closed; 64 of 120 tasks done, 0 in progress, 0 blocked; 56 S3 remain. `main` is unchanged at `f3dd8d9`. This round: the CI workflow states that it does not pin the toolchain and publishes the exact `swift --version` in every run summary (B39).
+**Last updated:** audit branch `audit/2026-09-13` at `dce7118` — Phases A–D complete, all S0/S1/S2 closed; 66 of 120 tasks done, 0 in progress, 0 blocked; 54 S3 remain. `main` is unchanged at `f3dd8d9`. This round: entity decoding no longer runs over its own output, so `&amp;lt;` cannot become live markup (B63), and the uncalled `ToolArguments.bool` reader is gone (B77).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 64 of 120 done; 56 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 66 of 120 done; 54 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **64 DONE, 0 PROGRESS, 56 START, 0 BLOCKED**; no S2 task remains open.
+and `B108` found while recording CI (the actions pinned for Node 20). **66 DONE, 0 PROGRESS, 54 START, 0 BLOCKED**; no S2 task remains open.
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -102,6 +102,8 @@ either finished or still to do; nothing is parked.
 | B40 (S3) | Nothing detected that `Package.resolved` had drifted from the manifests | `2e1e01f` |
 | B37 (S3) | Committed baseline evidence embedded the auditor's absolute home path and 2.5 MB of raw dumps | `168be07` |
 | B39 (S3) | CI did not pin the Swift toolchain and did not record which one ran | `b62731c` |
+| B63 (S3) | Entity decoding replaced sequentially over its own output, so `&amp;lt;` decoded to a live `<` | `2ffb23e` |
+| B77 (S3) | `ToolArguments.bool(_:)` had no caller | `dce7118` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **477 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
