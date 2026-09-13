@@ -203,7 +203,8 @@ pull request to `main`:
 7. `swift test` **again with provider credentials present**, proving hermeticity
 
 The toolchain version is asserted before anything else, because a
-`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift. Actions are
+`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift; if
+`swift -version` cannot be parsed the step fails rather than skipping its own comparison. Actions are
 pinned by commit SHA and the SwiftPM dependency graph is cached, so a run is reproducible
 and fits the runner budget. The end-to-end harnesses **fail** rather than skip when the
 server binary is missing, so a green run cannot mean the smoke tests never ran.

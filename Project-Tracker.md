@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `6f1fcdd` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (34 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the half-open circuit breaker admits exactly one probe instead of the whole fan-out (B11); a SearXNG instance can no longer drive the operator's terminal through escape sequences in an engine name (B25); and the HTTP `Host` allow-list is derived from the configured bind address instead of being hard-coded to loopback, so the documented `--host`/proxy deployment no longer gets `421` (B21, with a new repeatable `--http-allowed-host`). Ctrl-C quits the dashboard cleanly (B10); external signals still leave the terminal raw (B107, open) — the dispatch-source approach for it segfaults before the first frame in a clean build, so B107 records the dead end and the `sigaction` alternative.
+**Last updated:** audit branch `audit/2026-09-13` at `4c1f67a` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (38 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: four tests that could not fail now assert what their names claim (B18's `web_open` rejection rows, B19's provider budget, B24's cancellation category) and the CI Swift-version gate fails hard instead of passing silently when it cannot parse the version (B22). Ctrl-C quits the dashboard cleanly (B10); external signals still leave the terminal raw (B107, open) — the dispatch-source approach for it segfaults before the first frame in a clean build, so B107 records the dead end and the `sigaction` alternative.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 34 closed (A01–A04, A06–A11, B01–B17, B21, B25, B26, B27, B36, B38, B105); 84 open (17 S2, 67 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 38 closed (A01–A04, A06–A11, B01–B19, B21, B22, B24, B25, B26, B27, B36, B38, B105); 80 open (13 S2, 67 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **34 DONE, 1 PROGRESS (B10), 84 START, 0 BLOCKED.**
+`B103` found while fixing B04. **38 DONE, 1 PROGRESS (B10), 80 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -71,6 +71,10 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B11 (S2) | A half-open circuit breaker authorised every concurrent caller, because `authorize` discarded the breaker's refusal outside its `.open` branch | `e4468c2` |
 | B25 (S2) | Engine names, `unresponsive_engines` reasons and error text from a probed instance reached the operator's terminal unfiltered, so an OSC 52 payload or `ESC[2J` in an engine name was executed by the tty | `22dfdab` |
 | B21 (S2) | The HTTP `Host` allow-list was hard-coded to `127.0.0.1`/`localhost`/`[::1]`, so the documented `--host` + TLS-proxy deployment was answered with `421 Misdirected Request` | `1da6cee`, `434a441` |
+| B18 (S2) | The `web_open` rejection test accepted any message containing "Refused" for every row, so its expectation column was unenforceable | `0b9a17d` |
+| B19 (S2) | The budget test never read the request it was given, so handing providers `maxResults` instead of the surplus budget kept it green | `7ce4ebf` |
+| B22 (S2) | The CI Swift-version gate skipped its own error branch and exited 0 when `swift -version` could not be parsed | `1b8baf0` |
+| B24 (S2) | The cancellation test accepted "`CancellationError` or any `HTTPError`", which is every failure the client can produce | `659d4bf` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **440 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
