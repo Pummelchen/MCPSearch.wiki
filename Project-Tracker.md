@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `e0071b7` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (131 of 133 tasks done, 0 in progress, 0 blocked, 2 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
+**Last updated:** audit branch `audit/2026-09-13` at `3aedd9c` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (133 of 134 tasks done, 0 in progress, 0 blocked, 0 S3 open (1 blocked with an owner named); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,16 +27,16 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 131 of 133 done; 2 open (S3) |
+| C — fix → test → audit | **complete**: every S0/S1/S2 closed and all 133 S3 tasks done; 1 task blocked with an owner named |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 133 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+field); this page mirrors it. 134 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
 `B108` found while recording CI (the actions pinned for Node 20), `B109`–`B115` found by the
 handover re-read, `B116` from the intermittent suite failure found while establishing the baseline
-on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, `B119` from the residual B106's evidence turned up, `B120` from the residual B102 left, and `B121` surfaced by B96's new status-mapper coverage. **131 DONE, 0 PROGRESS, 2 START, 0 BLOCKED**; no S2 task remains open —
+on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, `B119` from the residual B106's evidence turned up, `B120` from the residual B102 left, `B121` surfaced by B96's new status-mapper coverage, and `B122` found while closing B103. **133 DONE, 0 PROGRESS, 0 START, 1 BLOCKED-with-owner**; no S2 task remains open —
 every task is either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -87,6 +87,8 @@ every task is either finished or still to do; nothing is parked.
 | `B99` (S3) | Nothing tied the Swift test harnesses to the Python ones. New `scripts/harness_tests.py` (16 stdlib tests) asserts the scrub lists agree **in both directions**, covers seven `searxng_health.py` classifications against a loopback stub and seven `soak.py` cases, and is wired into the static-analysis job. The record's third clause (two executables vs one stub) is recorded as still open | `6e09ca8` |
 | `B98` (S3) | The `Monitor` actor had no test. **The record's premise was wrong** — there was no injectable client, the actor built its own — so one production change was needed: a test-only internal `init(options:configuration:http:log:)` with `init(options:)` delegating identically. Nine tests cover refresh, counting and warning logic | `0c124b9` |
 | `B97` (S3) | `AnswerSynthesizer`'s completion edges, token usage and locale prompt were untested. Eight tests now cover an empty `choices` array, the token fields, the locale line and the timeout description | `abc29e8` |
+| `B121` (S3) | `HTTPError.invalidURL`'s free-form detail was interpolated verbatim into the caller-facing message, so a URL-shaped detail would be echoed back with any key in it. It is now curated through the same `HTTPError.reason(for:)` mechanism the adjacent `URLError` arm already uses, so no second redaction path was invented. Dormant (no production thrower), hence S3 | `03fa099` |
+| `B103` (S3) | The tool layer's cancellation arms were unexercised. **The premise was wrong in part**: three arms were genuinely untested, but the fourth — cancellation during answer synthesis — is **unreachable**, because `AnswerSynthesizer` swallows every transport error into `synthesisFailed` and has no other throwing `await`. Measured: cancelling mid-synthesis returns success carrying the results. Three tests now cover the reachable arms over a real stdio session | `1a915d8` |
 | `B41` (S3) | The binary links two Apache-2.0 packages that ship a `NOTICE.txt` and no attribution file existed under any name. Reading the checkouts narrowed it: three more packages carry the Swift Runtime Library Exception, which waives the §4(a)/(b)/(d) attribution for embedded code, and `swift-sdk` is mid-transition MIT→Apache-2.0. `THIRD-PARTY-NOTICES.md` now carries the inventory and both notices, with a lockfile-drift gate | `50d3305` |
 | `B115` (S3) | The README claimed four keyless routes without stating the rule, and the four excluded Open Web Search for needing a supplied endpoint while including SearXNG, which needs one for the same reason. Two `Needs` cells were also wrong | `fa0f5b8` |
 | `B80` (S3) | `soak.py`'s `Server.read()` returned `None` for both EOF and a malformed stdout line, so a corrupted protocol stream was reported as a clean end of stream and the offending line discarded | `ed21eda` |
