@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `840ae68` — Phases A–D of the pre-production audit are complete and Phase C (fix → test → audit) is in progress. `main` is **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E.
+**Last updated:** audit branch `audit/2026-09-13` at `fe7a4f3` — Phases A–D of the pre-production audit are complete, Phase C (fix → test → audit) is underway, and `main` is still **unchanged at `f3dd8d9`**. The audit branch merges only by pull request after Phase E.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,16 +27,26 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: A01 and PLACEHOLDER-1 fixed in `199a962`; 111 tasks open |
+| C — fix → test → audit | in progress: 5 closed (`199a962` A01, `2f66ff1` B01, `cee651e` B02, `fe7a4f3` B06 — B05 was A01's cleanup); 109 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 113 tasks: `A01`–`A12` from the first enumeration and `B01`–`B101`
-folded from the five audit passes (17 duplicate reports merged). **2 DONE, 111 START, 0 BLOCKED.**
+field); this page mirrors it. 114 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+folded from the five audit passes (17 duplicate reports merged), and `B102` found while fixing
+B02. **5 DONE, 109 START, 0 BLOCKED.**
 
-**Numbers right now.** Suite **390 tests, 6 skipped, 0 failures** (baseline 371 — the 19 added
-tests are A01's regressions); debug and release builds warning-free; **AddressSanitizer clean**,
+**Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
+
+| Task | What it was | Commit |
+| --- | --- | --- |
+| A01 (S0) | A deeply nested page killed the server process, reachable from one `web_open` call | `199a962` |
+| B01 (S0) | `deploy/docker-compose.yml` documented a `SEARXNG_SECRET_KEY` variable SearXNG never reads, so a tracked placeholder signed sessions | `2f66ff1` |
+| B02 (S0) | The redirect loop — the whole SSRF boundary for redirects — had no test at all | `cee651e` |
+| B06 (S1) | Untrusted seconds were converted `Double` → `Int` without a range check: `Retry-After: 1e30` or `mcps-mon --interval inf` trapped the process | `fe7a4f3` |
+| B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
+
+**Numbers right now.** Suite **401 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
 
