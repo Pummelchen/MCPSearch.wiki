@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `3bcfb93` — Phases A–D complete, all S0/S1/S2 closed; 71 of 120 tasks done, 0 in progress, 0 blocked; 49 S3 remain. `main` is unchanged at `f3dd8d9`. This round: the DuckDuckGo region hint is `region-language` rather than the region twice (B60).
+**Last updated:** audit branch `audit/2026-09-13` at `7505451` — Phases A–D complete, all S0/S1/S2 closed; 73 of 120 tasks done, 0 in progress, 0 blocked; 47 S3 remain. `main` is unchanged at `f3dd8d9`. This round: B68 closed as a verified duplicate of B35, and the clock test can now fail (B69).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 71 of 120 done; 49 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 73 of 120 done; 47 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **71 DONE, 0 PROGRESS, 49 START, 0 BLOCKED**; no S2 task remains open.
+and `B108` found while recording CI (the actions pinned for Node 20). **73 DONE, 0 PROGRESS, 47 START, 0 BLOCKED**; no S2 task remains open.
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -109,6 +109,8 @@ either finished or still to do; nothing is parked.
 | B61 (S3) | Hyphenated boilerplate markers (`side-bar`, `site-header`, …) could never match | `4112d77` |
 | B62 (S3) | `isReserved` refused `192.0.0.0/16` while documenting `/24` | `e2fb687` |
 | B60 (S3) | The DuckDuckGo `kl` hint sent the region twice (`us-us`) instead of `region-language` | `3bcfb93` |
+| B68 (S3) | Duplicate of B35 (the 60 ms sleep and detached-task comment), verified already fixed | `c5ef374` |
+| B69 (S3) | The clock test asserted a non-negativity that no implementation can violate | `7505451` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **477 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
