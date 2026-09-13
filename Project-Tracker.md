@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `6838385` — Phases A–D of the pre-production audit are complete and Phase C (fix → test → audit) is underway. `main` is still **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E.
+**Last updated:** audit branch `audit/2026-09-13` at `68a7104` — Phases A–D of the pre-production audit are complete and Phase C (fix → test → audit) is underway. `main` is still **unchanged at `f3dd8d9`**; the audit branch merges only by pull request after Phase E.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 7 closed (A01, B01, B02, B05, B06, B07, B04); 108 open |
+| C — fix → test → audit | in progress: 10 closed (A01, A02, A06, B01, B02, B04, B05, B06, B07, B08); 105 open |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **7 DONE, 108 START, 0 BLOCKED.**
+`B103` found while fixing B04. **10 DONE, 105 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -46,10 +46,14 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B06 (S1) | Untrusted seconds were converted `Double` → `Int` without a range check: `Retry-After: 1e30` or `mcps-mon --interval inf` trapped the process | `fe7a4f3` |
 | B07 (S1) | Response bodies were fully buffered before the byte cap was applied, so one hostile or endless page could exhaust memory | `ce6e19c` |
 | B04 (S1) | Caller cancellation was swallowed mid-flight, and a cancelled `web_open` started a second outbound fetch through Jina Reader | `6838385` |
+| B08 (S1) | `web_open`'s success path through the MCP tool was never executed by a test | `f47ce1e` |
+| A06 (S2) | The five secret-scan findings were one synthetic test literal; the working tree is clean and history is waived in writing | `bc86e08` |
+| A02 (S2) | No formatter configuration, so the tool's 2-space default was the only style on record: 19 155 diagnostics | `68a7104` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
-**Numbers right now.** Suite **408 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
-where it aborted the process before A01's fix; ThreadSanitizer clean. Coverage, linters and
+**Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
+where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
+is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06). Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
 
 **A01, the one S0 fixed so far.** A page nested a few thousand elements deep killed the server
