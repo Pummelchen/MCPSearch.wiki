@@ -15,7 +15,7 @@ clients reliable public-web search and page fetching over stdio.
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 368 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 371 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | License | MIT |
 
 ---
@@ -98,9 +98,9 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-The run for the latest `main` (`bc56236`) was **in progress** when this page was last
-updated, so CI is expected to go green but is not yet verified green for that commit. The
-stale smoke-test assertion that had kept CI red since `web_answer` landed is fixed, and the
-committed suite was verified locally at 368 tests, 6 skipped, 0 failures. Current work,
-open tasks and known limitations are tracked on the **[Project Tracker](Project-Tracker)**,
-which is updated after every push.
+**CI is green** for the latest `main` (`4eaf7e9`, run `34731005495`): debug build, the
+371-test suite, the release build, the stdio and Streamable HTTP smoke tests, the
+pseudo-terminal monitor test, and a second suite run with placeholder credentials. The
+shell that had kept CI red since `web_answer` landed is fixed. Current work, open tasks and
+known limitations are tracked on the **[Project Tracker](Project-Tracker)**, which is
+updated after every push.

@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 368 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 371 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |

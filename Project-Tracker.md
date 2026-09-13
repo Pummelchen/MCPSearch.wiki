@@ -30,7 +30,7 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 
 | Area | State |
 | --- | --- |
-| MCP server (stdio) | Working; 368 hermetic tests plus live verification against Tavily and DeepSeek |
+| MCP server (stdio) | Working; 371 hermetic tests plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7) |
 | Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
