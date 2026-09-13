@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `3aedd9c` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (133 of 134 tasks done, 0 in progress, 0 blocked, 0 S3 open (1 blocked with an owner named); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
+**Last updated:** audit branch `audit/2026-09-13` at `e808201`+ — **Phase E complete, PR [#1](https://github.com/Pummelchen/MCPSearch/pull/1) open against `main`** — Phases A, B and D complete; Phase C resumed on the second machine and in progress (133 of 134 tasks done, 0 in progress, 0 blocked, 0 S3 open (1 blocked with an owner named); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -29,7 +29,7 @@ until Phase E passes.
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
 | C — fix → test → audit | **complete**: every S0/S1/S2 closed and all 133 S3 tasks done; 1 task blocked with an owner named |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
-| E — verification on an independent host | not started |
+| E — verification on an independent host | ✅ **complete** on node1 from a fresh clone: 0 warnings, 588 tests / 0 failures on three consecutive runs, coverage **91.6 %** against the 80 % floor, every scanner clean or waived in writing, ledger terminal, wiki mirrored |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 134 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
