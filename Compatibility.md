@@ -9,6 +9,16 @@ covers every mainstream client. The schemas are additionally written to pass the
 strictest consumer's validation, because a schema one client rejects can fail an entire
 request.
 
+> **What is verified, and what is not.** No vendor client has been connected to this
+> server: providing an OpenAI or Anthropic account was declined, so **ISSUE-6 is closed as
+> refused, not pending**, and the table below states *documented* compatibility rather than
+> an observed round trip. What is verified locally is the part that can be: every advertised
+> schema is linted by `SchemaCompatibilityTests` against the strict-mode rules, the HTTP
+> transport is exercised over a real socket (session id, SSE framing, origin, session-less
+> and body-limit refusals) by `HTTPTransportTests` and `mcp_smoke.py --http`, and stdio is
+> driven end-to-end through the real executable. See the
+> [Project Tracker](Project-Tracker#known-limitations).
+
 | Client / API | Transport | Status |
 | --- | --- | --- |
 | Claude Desktop | stdio | Works |

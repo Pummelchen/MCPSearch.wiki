@@ -32,7 +32,7 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 | --- | --- |
 | MCP server (stdio) | Working; 371 hermetic tests plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7) |
-| Client compatibility | Schemas satisfy OpenAI strict mode, Anthropic and Open Responses |
+| Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
@@ -46,18 +46,6 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 Ordered by how likely each is to bite. `ID` is stable for reference in commits. Resolved
 IDs (1–5, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
 retains them so a task and its commit message stay traceable.
-
-### ISSUE-6 — No end-to-end test against a real vendor client
-
-**Severity:** medium · **Area:** compatibility
-
-The schemas satisfy the documented rules for OpenAI, Anthropic and Open Responses, and
-the HTTP transport speaks the protocol correctly, but **no real vendor MCP client has
-completed a handshake**. The compatibility claims rest on documentation, not on a round
-trip.
-
-**Action:** expose the HTTP transport through a tunnel and connect an actual OpenAI or
-Anthropic MCP client.
 
 ### ISSUE-7 — HTTP transport has no authentication or TLS
 
@@ -397,7 +385,11 @@ Dependencies, merges and deliberate exclusions are recorded in the
     is replaced, required tools are checked, and the script reports Tailscale, a LAN fallback,
     or neither.
 45. **ISSUE-10 (blocked):** node5 needs the correct account, a password reset or the public key.
-46. **ISSUE-6 (blocked):** complete one real OpenAI or Anthropic MCP handshake through a tunnel.
+46. **ISSUE-6 — refused, not planned.** A real OpenAI or Anthropic MCP handshake through a
+    tunnel would need a vendor account, and providing one was declined. The compatibility
+    claim is therefore bounded to documented rules, `SchemaCompatibilityTests`, the HTTP
+    session tests and stdio end-to-end coverage, and is stated that way everywhere rather
+    than left as pending work.
 
 ### Action plan audit
 
@@ -418,9 +410,13 @@ Reviewed as a whole after it was written.
 - **Deliberately not tasks** (they are Ideas or Known limitations, not defects): a disk-backed
   result cache, fanning out across several SearXNG instances, a genuinely independent index,
   Google CSE and Bing support, JavaScript execution in `web_open`.
-- **Blocked, not neglected:** 45 and 46 need facts or accounts only the operator has; task 33's
-  scheduled live job needs CI secrets, and there are none configured; live coverage for
-  adapters without keys cannot be written until keys exist.
+- **Blocked, not neglected:** task 45 (node5) needs a fact only the operator has — the
+  correct account, a password reset or the installed public key. Task 33's scheduled live
+  job needs CI secrets, and there are none configured; live coverage for adapters without
+  keys cannot be written until keys exist.
+- **Refused, not blocked:** task 46 / ISSUE-6. Providing an OpenAI or Anthropic account was
+  declined, so no vendor round trip will be run and the compatibility claim is stated as
+  bounded instead of pending.
 - **Corrections made when the plan was written.** The status table said CI was green and it
   is not; ISSUE-13 said every run that obtained a runner passed, which stopped being true at
   `41d5693`; the self-referential wiki SHA was removed because no page can name its own commit.
@@ -627,6 +623,7 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| Closed ISSUE-6 as **refused**: no vendor account will be provided, so the compatibility claim is now explicitly bounded rather than pending | decision |
 | The interactive dashboard is now tested: a pseudo-terminal harness types `p`/`r`/`e`/`c`/`q` into a live `mcps-mon` in CI, with no window and no credentials; it found a stale `engines` column header and then a chunked-read race in its own assertions | `692d475`, `62b9e88`, `4eaf7e9` |
 | A redirected `mcps-mon` frame was padded to an assumed 120x40 screen, so piped output carried a block of blank lines and the provider and node sections were capped to that height (a provider could be hidden behind "… N more"); the piped path now emits its content in full | `5d655dd` |
 | The monitor's name columns ran into the next one when a provider or node name was truncated (`Open Web Se…aggregator`); seen only by running the dashboard against the live cluster, now separated and covered by a test | `170fd6f` |
@@ -688,6 +685,13 @@ Accepted, not scheduled.
   counts once. An adapter that reports only a **response-level** engine list cannot be
   folded: its whole response receives the aggregator discount without the family being
   merged.
+- **Client compatibility is documentation-based; a vendor round trip will not be run.**
+  **Refused, not pending:** providing an OpenAI or Anthropic account was declined, so
+  ISSUE-6 is closed as not planned. The claim is therefore bounded and deliberately stated
+  as such: the schemas satisfy the documented strict-mode rules and are linted by
+  `SchemaCompatibilityTests`, the HTTP transport's session, SSE, origin, session-id and body
+  limits are verified against a real socket, and stdio is verified through the real
+  executable — but no vendor client has completed a handshake against this server.
 - **Live provider coverage is Tavily-only.** `LiveProviderTests` exercises Tavily alone
   because it is the only key available; every other adapter is verified against stubs and
   the published API notes rather than live.
