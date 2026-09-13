@@ -112,9 +112,10 @@ MCP endpoint at `/mcp` plus a plain `GET /health` liveness probe.
 | `--port <n>` | `8080` | HTTP port |
 | `--host <addr>` | `127.0.0.1` | HTTP bind address |
 | `--http-path <path>` | `/mcp` | MCP endpoint path |
+| `--http-allowed-host <host>` | — | Extra `Host` name this server answers to; repeatable |
 | `--help` | — | Print usage |
 
-`--port`, `--host` and `--http-path` imply the HTTP transport, so `--transport http` is
+`--port`, `--host`, `--http-path` and `--http-allowed-host` imply the HTTP transport, so `--transport http` is
 not required alongside them. Combining any of them with an explicit `--transport stdio`
 is rejected as a **conflict**: stdio has no host, port or path, so one of the two requests
 is a mistake. The order of arguments therefore cannot decide which transport is served.
@@ -125,6 +126,13 @@ wrong transport.
 > the bind address is not loopback, and has **no authentication**. Put a TLS-terminating
 > reverse proxy in front before exposing it; both vendors require an `https://` connector
 > URL. See **[Security](Security)**.
+
+The server answers only the `Host` names it knows, which is what stops a browser page on
+another site from reaching it: the bind address, the loopback names, and — for a wildcard
+bind — the machine's own interface addresses. When a proxy forwards a public name that is
+none of those, declare it with `--http-allowed-host search.example.com` (repeatable,
+`host`, `host:port`, `[v6]:port` or a full `https://` origin). An undeclared name is refused
+with `421 Misdirected Request` before MCP handling.
 
 See **[Compatibility](Compatibility)** for client-specific configuration.
 

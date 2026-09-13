@@ -233,6 +233,9 @@ Requirements and behaviour:
 - Responses to everything except `initialize` are Server-Sent Events; the server relays
   them as a chunked body and closes the stream once the reply has been produced.
 - A cross-origin request is refused, so a browser page cannot drive the server.
+- The `Host` header must match the address the server was configured for (loopback names,
+  the bind address, the machine's own addresses for a wildcard bind); a proxy that forwards
+  another public name declares it with `--http-allowed-host`.
 - Request bodies are capped at 1 MiB.
 
 The server binds `127.0.0.1` unless `--host` says otherwise, and warns at startup when

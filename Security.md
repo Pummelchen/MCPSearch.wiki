@@ -147,6 +147,12 @@ decision, not an oversight:
   `https://` connector URL in any case.
 - **Bearer-token auth in the server is deliberately out of scope.** It is not planned and
   should not be assumed; the reverse proxy is the supported control point.
+- **Only declared `Host` names are served.** The transport validates the `Host` header
+  against an allow-list derived from the bind address (loopback names, plus the machine's
+  own addresses for a wildcard bind), so a browser page that resolves an attacker-controlled
+  name to this machine is refused with `421 Misdirected Request` — DNS-rebinding protection.
+  A proxy that forwards a public name declares it with `--http-allowed-host <host>`; the
+  list stays exact-match rather than being disabled.
 
 This is ISSUE-7 on the [Project Tracker](Project-Tracker), kept open as an accepted
 limitation. See **[Compatibility](Compatibility)** for the transport rules.

@@ -38,15 +38,28 @@ correct the resource declaration. Git does not track empty directories.
 stdin reached EOF, which is normal when input is piped and then closed. Interactive
 clients keep stdin open. See [Client closes stdin and gets no reply](#client-closes-stdin-and-gets-no-reply).
 
-### `Conflicting arguments: HTTP options (--port/--host/--http-path) were given together with --transport stdio`
+### `Conflicting arguments: HTTP options (--port/--host/--http-path/--http-allowed-host) were given together with --transport stdio`
 
-The command asks for two transports at once. Any of `--port`, `--host` or `--http-path`
-selects the HTTP transport, so pairing one with an explicit `--transport stdio` is
+The command asks for two transports at once. Any of `--port`, `--host`, `--http-path` or
+`--http-allowed-host` selects the HTTP transport, so pairing one with an explicit `--transport stdio` is
 rejected rather than silently resolved — otherwise the order of arguments would decide
 which transport is served. Drop one, or ask for `--transport http`. The process exits
 with status 2 and prints usage.
 
 ---
+
+### `421 Misdirected Request: Host header not allowed`
+
+The request's `Host` name is not one this server was configured to answer. That check is the
+DNS-rebinding protection, so it is not disabled. If a reverse proxy forwards a public name
+that differs from the bind address, declare it:
+
+```bash
+SwiftWebSearchMCP --transport http --host 0.0.0.0 --http-allowed-host search.example.com
+```
+
+A wildcard bind already accepts the machine's own interface addresses. The startup log lists
+the `allowed_hosts` it answers, which is the quickest way to see what is missing.
 
 ## Search returns nothing
 
