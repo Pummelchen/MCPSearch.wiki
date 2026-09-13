@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `8c4ea47` — Phases A–D complete, all S0/S1/S2 closed; 57 of 120 tasks done, 0 in progress, 0 blocked; 63 S3 remain. `main` is unchanged at `f3dd8d9`. This round: a cancelled request gives back its half-open probe instead of stranding the breaker (B52), and `Log.escape` makes control characters inert rather than merely single-line (B51).
+**Last updated:** audit branch `audit/2026-09-13` at `cf7bb75` — Phases A–D complete, all S0/S1/S2 closed; 59 of 120 tasks done, 0 in progress, 0 blocked; 61 S3 remain. `main` is unchanged at `f3dd8d9`. This round: the smoke harnesses assert the scrub they claimed to prove (B45), and `example.env` no longer blames the shipped SearXNG settings for the image's default (B47).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 57 of 120 done; 63 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 59 of 120 done; 61 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **57 DONE, 0 PROGRESS, 63 START, 0 BLOCKED**; no S2 task remains open.
+and `B108` found while recording CI (the actions pinned for Node 20). **59 DONE, 0 PROGRESS, 61 START, 0 BLOCKED**; no S2 task remains open.
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -95,6 +95,8 @@ either finished or still to do; nothing is parked.
 | B42 (S3) | The hand-rolled `Origin` check accepted any host starting with `127.`, a registrable name | `258dcc7` |
 | B52 (S3) | A cancelled request leaked the half-open probe it had claimed, stranding the breaker for good | `dc281ed` |
 | B51 (S3) | `Log.escape` kept a diagnostic on one line but let ESC/C1/Cf bytes reach the terminal | `8c4ea47` |
+| B45 (S3) | The smoke harnesses' "prove the scrub" loops popped keys that were never there | `50795f7` |
+| B47 (S3) | `example.env` told the operator to fix a SearXNG setting the shipped file already sets | `cf7bb75` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **477 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
