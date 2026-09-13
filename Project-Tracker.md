@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `b14312d` — Phases A–D complete, all S0/S1/S2 closed; 77 of 120 tasks done, 0 in progress, 0 blocked; 43 S3 remain. `main` is unchanged at `f3dd8d9`. This round: neither CLI parses a flag as a value, and `--node` requires an absolute URL (B75).
+**Last updated:** audit branch `audit/2026-09-13` at `f7c5501` — Phases A–D complete, all S0/S1/S2 closed; 78 of 120 tasks done, 0 in progress, 0 blocked; 42 S3 remain. `main` is unchanged at `f3dd8d9`. This round: the soak report attributes failure categories to the provider that produced them (B73).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 77 of 120 done; 43 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 78 of 120 done; 42 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **77 DONE, 0 PROGRESS, 43 START, 0 BLOCKED**; no S2 task remains open.
+and `B108` found while recording CI (the actions pinned for Node 20). **78 DONE, 0 PROGRESS, 42 START, 0 BLOCKED**; no S2 task remains open.
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -115,6 +115,7 @@ either finished or still to do; nothing is parked.
 | B72 (S3) | `assertNoCredentialLeak` documented a check it did not perform and passed vacuously | `e36d510` |
 | B56 (S3) | `BlockKind.noResults` had no producer, consumer or test | `6a30998` |
 | B75 (S3) | A flag could be swallowed as a value (`--node --interval=5`), and `--node` accepted a relative URL | `b14312d` |
+| B73 (S3) | The soak report printed every failure category beside every provider | `f7c5501` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **477 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
