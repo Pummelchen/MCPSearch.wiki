@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `fcaedef` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (27 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch; a run verifying the link-validation change is in flight.
+**Last updated:** audit branch `audit/2026-09-13` at `55cd6d7` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (28 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch; a run verifying the prompt-fencing change is in flight.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 27 closed in total (A01–A04, A06–A11, B01–B08, B12–B17, B26, B36, B38); 88 open (22 S2, 66 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 28 closed in total (A01–A04, A06–A11, B01–B08, B12–B17, B26, B27, B36, B38); 87 open (21 S2, 66 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **27 DONE, 88 START, 0 BLOCKED.**
+`B103` found while fixing B04. **28 DONE, 87 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -66,6 +66,7 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B16 (S2) | PDFs were on the content-type allow-list and returned as Latin-1 mojibake labelled `raw_text` | `33f755d` |
 | B17 (S2) | The secret-key substitution in provisioning was unchecked: a failed `sed` left a publicly known placeholder signing a live instance | `4807c93` |
 | B26 (S2) | Only `[n]` markers were validated, so the answer prose could carry fabricated URLs | `fcaedef` |
+| B27 (S2) | Retrieved text and provider answers entered the prompt and the output undelimited (indirect prompt injection) | `55cd6d7` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
