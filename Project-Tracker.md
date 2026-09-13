@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `4be0f25` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (105 of 131 tasks done, 0 in progress, 0 blocked, 26 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
+**Last updated:** audit branch `audit/2026-09-13` at `50c93e5` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (110 of 132 tasks done, 0 in progress, 0 blocked, 22 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,16 +27,16 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 105 of 131 done; 26 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 110 of 132 done; 22 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 131 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+field); this page mirrors it. 132 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
 `B108` found while recording CI (the actions pinned for Node 20), `B109`–`B115` found by the
 handover re-read, `B116` from the intermittent suite failure found while establishing the baseline
-on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, and `B119` from the residual B106's evidence turned up. **105 DONE, 0 PROGRESS, 26 START, 0 BLOCKED**; no S2 task remains open —
+on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, `B119` from the residual B106's evidence turned up, and `B120` from the residual B102 left. **110 DONE, 0 PROGRESS, 22 START, 0 BLOCKED**; no S2 task remains open —
 every task is either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -61,6 +61,11 @@ every task is either finished or still to do; nothing is parked.
 | `B87` (S3) | The Jina Reader fallback sends the target URL to a third party by default with no disclosure. The behaviour is an accepted, toggleable design, so the defect is the omission: disclosure now appears in the tool description, a README section, and on **every** successful reader result, closing a path that previously emitted no warning at all | `d829e00` |
 | `B85` (S3) | Query hashing for logs was a fast unsalted FNV-1a documented as non-reversible. The underlying fact was the problem, so it was made resistant rather than renamed: HMAC-SHA-256 under an in-memory key, truncated to the same log field, with the cost (ids stable within a run, not across restarts) stated in code | `3f40c3f` |
 | `B66` (S3) | Fifteen decoded-but-unread vendor DTO fields across five adapters, plus a sixteenth the finding missed. Every removed property was `Optional`, so the synthesized `init(from:)` used `decodeIfPresent` and no key was ever required — decoding is unchanged, shown by a build that errors on all fifteen and a suite that still passes with fixtures carrying the removed keys | `0a48020` |
+| `B119` (S3) | B106's fix polls the monitor once, after a fixed drain window, so a crash after that window but before the first frame was still a timeout. `Session.wait_for` now polls the child on every read turn, so an exit is classified whenever it is observed | `0b316e7` |
+| `B102` (S3) | A cross-scheme redirect was refused by the *transport*, surfacing as an opaque `the transport reported error -1102`. The file-system codes now map to a legible reason, and the refusal is deliberately a `fetchFailed` rather than a `blockedURL` — the blocked target is a `file:` URL we never see, so naming the entry URL would claim a decision never made. Stated limit: URLSession never surfaces a scheme-changing hop, so this cannot come from `URLPolicy` itself | `03591e0` |
+| `B92` (S3) | `web_open` reported the requested URL as `final_url` on the Jina path. **The finding's premise turned out to be wrong**: upstream fills the reader's `url` field with the *requested* target, not the post-redirect URL, so the literal fix cannot add redirect transparency. The field is now validated and used, the unused `code`/`status` dropped, and the limit documented in code and evidence | `6c142bc` |
+| `B84` (S3) | `IPAddress.v6` is a public case accepting any byte count while its accessors index 16 bytes unconditionally, so a malformed value traps the process. The public API was deliberately kept and every indexing accessor now guards the length, with the honest cost stated: the invariant stays representable, so the guards — not the type — are the defence | `e8fbfaf` |
+| `B54` (S3) | Concurrent first use of the Parallel provider ran the MCP handshake more than once. It is now one actor-held `Task` that later callers await, and a failure clears it so retry behaviour is unchanged. The test forces the interleaving with a gated transport that parks the first `initialize` on a checked continuation, so the race is deterministic rather than hoped for | `b7c20a5` |
 | `B41` (S3) | The binary links two Apache-2.0 packages that ship a `NOTICE.txt` and no attribution file existed under any name. Reading the checkouts narrowed it: three more packages carry the Swift Runtime Library Exception, which waives the §4(a)/(b)/(d) attribution for embedded code, and `swift-sdk` is mid-transition MIT→Apache-2.0. `THIRD-PARTY-NOTICES.md` now carries the inventory and both notices, with a lockfile-drift gate | `50d3305` |
 | `B115` (S3) | The README claimed four keyless routes without stating the rule, and the four excluded Open Web Search for needing a supplied endpoint while including SearXNG, which needs one for the same reason. Two `Needs` cells were also wrong | `fa0f5b8` |
 | `B80` (S3) | `soak.py`'s `Server.read()` returned `None` for both EOF and a malformed stdout line, so a corrupted protocol stream was reported as a clean end of stream and the offending line discarded | `ed21eda` |
