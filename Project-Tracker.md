@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `40379b8` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (50 of 120 tasks done, 0 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: `AppConfiguration.load`'s file-vs-environment precedence is tested with a real file (B31), and the result normalizer's repair and text cleaning are tested — which found that a `mailto:` link was being repaired into a credential-carrying URL (B34).
+**Last updated:** audit branch `audit/2026-09-13` at `79eea24` — Phases A–D complete, all S0/S1 closed, one S2 left (51 of 120 tasks done, 0 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the reader-failure arm of the fetch fallback is tested in both shapes (B33).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 50 closed (A01–A05, A06–A12, B01–B23, B24–B32, B34, B35, B36, B38, B105, B107); 70 open (2 S2, 68 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 51 closed (A01–A05, A06–A12, B01–B24, B25–B35 minus B108); 69 open (1 S2, 68 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **50 DONE, 0 PROGRESS, 70 START, 0 BLOCKED** — every task that has been opened is
+and `B108` found while recording CI (the actions pinned for Node 20). **51 DONE, 0 PROGRESS, 69 START, 0 BLOCKED** — every task that has been opened is
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -88,9 +88,10 @@ either finished or still to do; nothing is parked.
 | B23 (S2) | `soak.py --providers` was not authoritative: an ambient `SEARCH_DISABLED_PROVIDERS` kept a requested provider disabled | `ddc3708` |
 | B31 (S2) | `AppConfiguration.load` and its file-vs-environment precedence had no test | `7382892` |
 | B34 (S2) | `ResultNormalizer`'s URL repair and text cleaning were untested; testing found a `mailto:` link repaired into a credential URL | `40379b8` |
+| B33 (S2) | `WebFetcher`'s reader-failure arm was untested in both shapes (native fallback with a warning, and the direct error surfacing) | `79eea24` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
-**Numbers right now.** Suite **467 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
+**Numbers right now.** Suite **469 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
 is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too, pyright runs at **strict** with 0 errors, and **semgrep reports 0 findings with no exclusion anywhere**. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
