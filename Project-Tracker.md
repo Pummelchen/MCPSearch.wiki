@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `4c1f67a` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (38 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: four tests that could not fail now assert what their names claim (B18's `web_open` rejection rows, B19's provider budget, B24's cancellation category) and the CI Swift-version gate fails hard instead of passing silently when it cannot parse the version (B22). Ctrl-C quits the dashboard cleanly (B10); external signals still leave the terminal raw (B107, open) — the dispatch-source approach for it segfaults before the first frame in a clean build, so B107 records the dead end and the `sigaction` alternative.
+**Last updated:** audit branch `audit/2026-09-13` at `7c0c303` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (39 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the cap that stops a hostile `Retry-After` from stalling a search is now covered (B29), on top of four tests that could not fail (B18, B19, B24) and the CI Swift-version gate that used to pass silently (B22). Ctrl-C quits the dashboard cleanly (B10); external signals still leave the terminal raw (B107, open) — the dispatch-source approach for it segfaults before the first frame in a clean build, so B107 records the dead end and the `sigaction` alternative.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 38 closed (A01–A04, A06–A11, B01–B19, B21, B22, B24, B25, B26, B27, B36, B38, B105); 80 open (13 S2, 67 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 39 closed (A01–A04, A06–A11, B01–B19, B21, B22, B24–B27, B29, B36, B38, B105); 79 open (12 S2, 67 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **38 DONE, 1 PROGRESS (B10), 80 START, 0 BLOCKED.**
+`B103` found while fixing B04. **39 DONE, 1 PROGRESS (B10), 79 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -75,9 +75,10 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B19 (S2) | The budget test never read the request it was given, so handing providers `maxResults` instead of the surplus budget kept it green | `7ce4ebf` |
 | B22 (S2) | The CI Swift-version gate skipped its own error branch and exited 0 when `swift -version` could not be parsed | `1b8baf0` |
 | B24 (S2) | The cancellation test accepted "`CancellationError` or any `HTTPError`", which is every failure the client can produce | `659d4bf` |
+| B29 (S2) | `maxRetryAfter` — the cap that stops a hostile `Retry-After` stalling a search for an hour — had no test | `f930809` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
-**Numbers right now.** Suite **440 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
+**Numbers right now.** Suite **441 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
 is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too, pyright runs at **strict** with 0 errors, and **semgrep reports 0 findings with no exclusion anywhere**. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
