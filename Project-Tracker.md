@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `33f755d` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (25 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch; a run verifying the PDF change is in flight.
+**Last updated:** audit branch `audit/2026-09-13` at `4807c93` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (26 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch; a run verifying the provisioning guard is in flight.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 25 closed in total (A01–A04, A06–A11, B01–B08, B12–B16, B36, B38); 90 open (24 S2, 66 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 26 closed in total (A01–A04, A06–A11, B01–B08, B12–B17, B36, B38); 89 open (23 S2, 66 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **25 DONE, 90 START, 0 BLOCKED.**
+`B103` found while fixing B04. **26 DONE, 89 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -64,6 +64,7 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B13 (S2) | The session resource timeout silently capped every per-request override, including the 45 s synthesis budget | `6b7e161` |
 | B14 (S2) | `web_open` had no total deadline, so a slow-drip server could hold a tool call open indefinitely | `a1ed6f5` |
 | B16 (S2) | PDFs were on the content-type allow-list and returned as Latin-1 mojibake labelled `raw_text` | `33f755d` |
+| B17 (S2) | The secret-key substitution in provisioning was unchecked: a failed `sed` left a publicly known placeholder signing a live instance | `4807c93` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
