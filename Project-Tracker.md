@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `956dba9` — Phases A, B and D complete; Phase C in progress with every S0/S1/S2 closed (79 of 120 tasks done, 0 in progress, 0 blocked, 41 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. The session is moving to another machine: **`AUDIT/HANDOVER.md`** in the repository is the orientation — where things stand, how a task is cycled, the open-task table and the traps worth not rediscovering. This round: the unreachable `NodeStatus.State.skipped` case is gone (B65).
+**Last updated:** audit branch `audit/2026-09-13` at `3644fbc` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (89 of 129 tasks done, 0 in progress, 0 blocked, 40 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B49`, `B80`, `B81`, `B82`, `B83`, `B108`, `B115` and folded seven findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,20 +27,32 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 79 of 120 done; 41 open (S3) |
-| D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 89 of 129 done; 40 open (S3) |
+| D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+field); this page mirrors it. 129 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **79 DONE, 0 PROGRESS, 41 START, 0 BLOCKED**; no S2 task remains open.
-either finished or still to do; nothing is parked.
+`B108` found while recording CI (the actions pinned for Node 20), `B109`–`B115` found by the
+handover re-read, `B116` from the intermittent suite failure found while establishing the baseline
+on the independent host, and `B117` from the residual `B83` deliberately left. **89 DONE, 0 PROGRESS, 40 START, 0 BLOCKED**; no S2 task remains open —
+every task is either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
 | Task | What it was | Commit |
 | --- | --- | --- |
+| `8a1fffe` (fold) | Seven findings the handover re-read turned up, folded as `B109`–`B115`: rank fusion decides the resale discount per response but applies it per result (`B109`); `web_answer`'s `provider` lost its enum (`B110`); the nullable enums exclude the `null` their own type admits (`B111`); `statusInput` is the only object schema without `required` (`B112`); configuration is validated before `argv`, so a misnamed config file pre-empts `--help` (`B113`); `usage` under-documents the parser (`B114`); the README undercounted the keyless routes (`B115`) | `8a1fffe` |
+| `B116` (S3) | The suite was **not** reliably green on the independent host: `testToolArgumentClampsAreEnforced` failed about once in twenty runs. A local throttle that cleared between the orchestrator's `authorize` and its wait estimate returned `nil` — "available now" — which the combined guard read as "cannot wait", so the stale denial was returned and a search that had a usable provider was lost; the estimate also truncated where the token branch rounded up. Fixed with a deterministic creeping clock rather than by re-running | `14dfb3f` |
+| `B41` (S3) | The binary links two Apache-2.0 packages that ship a `NOTICE.txt` and no attribution file existed under any name. Reading the checkouts narrowed it: three more packages carry the Swift Runtime Library Exception, which waives the §4(a)/(b)/(d) attribution for embedded code, and `swift-sdk` is mid-transition MIT→Apache-2.0. `THIRD-PARTY-NOTICES.md` now carries the inventory and both notices, with a lockfile-drift gate | `50d3305` |
+| `B115` (S3) | The README claimed four keyless routes without stating the rule, and the four excluded Open Web Search for needing a supplied endpoint while including SearXNG, which needs one for the same reason. Two `Needs` cells were also wrong | `fa0f5b8` |
+| `B80` (S3) | `soak.py`'s `Server.read()` returned `None` for both EOF and a malformed stdout line, so a corrupted protocol stream was reported as a clean end of stream and the offending line discarded | `ed21eda` |
+| `B81` (S3) | `mcp_smoke.py` de-chunked an SSE body *after* decoding it to `str`, so a chunk's byte count was applied to character offsets and any multi-byte character shifted every later boundary | `a6c3340` |
+| `B108` (S3) | Three `uses:` pins declared the deprecated Node 20 runtime. Each candidate's `runs.using` was read from its own `action.yml`, and the current stable of each is pinned rather than the oldest node24 release | `ba0aef1` |
+| `B49` (S3) | The generated SearXNG `settings.yml` inherited the umask, so the per-node secret was `0644` while the key file beside it was `0600`. The first fix rested on a `umask` assumption that measurement disproved — BSD `sed -i` *preserves* the mode — so the mode is now set and asserted | `45a92b5` |
+| `B82` (S3) | `--queries` was a plain `int` and `QUERIES[: args.queries]` gave negative-slice semantics: `--queries -3` ran 48 of 51 while the header presented 48 as the request | `e246def` |
+| `B83` (S3) | The HTTP smoke could wait the full 20 s on a server that had already exited and never polled it or read its stderr. The residual port race it deliberately left is recorded as `B117` | `914e44d` |
 | A01 (S0) | A deeply nested page killed the server process, reachable from one `web_open` call | `199a962` |
 | B01 (S0) | `deploy/docker-compose.yml` documented a `SEARXNG_SECRET_KEY` variable SearXNG never reads, so a tracked placeholder signed sessions | `2f66ff1` |
 | B02 (S0) | The redirect loop — the whole SSRF boundary for redirects — had no test at all | `cee651e` |

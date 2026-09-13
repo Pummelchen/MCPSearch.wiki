@@ -98,9 +98,14 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-**CI is green** for the latest `main` (`4eaf7e9`, run `34731005495`): debug build, the
+**CI is green** for the latest `main` (`f3dd8d9`, run `34732076012`): debug build, the
 371-test suite, the release build, the stdio and Streamable HTTP smoke tests, the
 pseudo-terminal monitor test, and a second suite run with placeholder credentials. The
-shell that had kept CI red since `web_answer` landed is fixed. Current work, open tasks and
-known limitations are tracked on the **[Project Tracker](Project-Tracker)**, which is
-updated after every push.
+shell that had kept CI red since `web_answer` landed is fixed.
+
+`main` is **not** where the audit work lives. The pre-production audit continues on the branch
+`audit/2026-09-13`, which is **139 commits ahead** of `main` and carries a larger suite (**489
+tests**), every S0/S1/S2 fix, and the gates that go with them; `main` is a strict ancestor of that
+branch, so the eventual merge is a fast-forward. Current work, open tasks and known limitations are
+tracked on the **[Project Tracker](Project-Tracker)**, which is updated after every push — its
+counts describe the branch, not `main`.
