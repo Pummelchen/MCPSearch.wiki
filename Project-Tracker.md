@@ -7,9 +7,9 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** implementation `5d655dd` on `main`. Suite at **371 tests** (6 of them
+**Last updated:** implementation `4eaf7e9` on `main`. Suite at **371 tests** (6 of them
 opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key), clean build
-warning-free. **CI is green at this commit:** run `34729913601` passed every step,
+warning-free. **CI is green at this commit:** run `34731005495` passed every step,
 including the stdio and Streamable HTTP smoke tests and the hermeticity re-run. The wiki revision is deliberately no longer inlined here: a page cannot name
 the commit that contains it, and the previous pointer was one commit stale every time.
 Last work: closed the test-coverage gap — contract tests for every adapter, the HTTP
@@ -37,7 +37,7 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green.** Run `34729913601` for `5d655dd` passed every step: debug build, 371-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
+| CI | **Green.** Run `34731005495` for `4eaf7e9` passed every step: debug build, 371-test suite, release build, the stdio and Streamable HTTP smoke tests, and the second suite run with placeholder credentials. CI was red from `41d5693` until `de63b81` on the stale smoke-test tool list (ISSUE-14); those two steps had not executed at all in the meantime. Runner capacity still queues runs before they start, which is ISSUE-13 |
 
 ---
 
@@ -334,6 +334,21 @@ Dependencies, merges and deliberate exclusions are recorded in the
     dependency graph is cached and the actions are pinned by commit SHA. The scheduled live
     smoke still needs CI secrets that do not exist (see the audit note).
 
+48. **Cover the interactive display without a desktop.** The dashboard's keys, colour and
+    cursor control only run when stdin and stdout are a terminal; a pipe is not one, and
+    pressing keys by hand needs a window on somebody's desktop. A pseudo-terminal is a
+    kernel object with no GUI involved, so `scripts/monitor_tty_smoke.py` attaches a live
+    `mcps-mon` to one, types `p`/`r`/`e`/`c`/`q` in a 120x40 window, and asserts on the
+    frames and escape sequences that come back, against a loopback SearXNG stub with every
+    provider variable scrubbed. *Done when:* the harness passes locally and in CI.
+    **Done (`4eaf7e9`):** CI runs it beside the other smoke tests and it passes there (run
+    `34731005495`, step 10) with every key exercised. It found that `e` hid the engine data
+    but left the `engines` column header behind (`62b9e88`), and its own first CI run failed
+    while passing locally: PTY reads are chunked, so the assertions were inspecting a
+    half-written frame. A frame now counts only once it is complete, and
+    `MONITOR_SMOKE_READ_CHUNK=8` dribbles the reads so the partial-frame path is exercised
+    locally rather than only on a loaded runner.
+
 ### P5 — Documentation sync
 
 34. **Home and Security:** delete the false claim that scrapers are discounted or down-weighted
@@ -392,9 +407,10 @@ Reviewed as a whole after it was written.
   (nothing can be verified until the smoke test passes); 4 → 5, 6;
   9 and 26 need task 3's fresh build; 27 needs task 1 so the HTTP smoke actually runs;
   34-39 must follow the behaviour changes in 11-19 or they will be written twice.
-- **Numbering exception.** 47 was appended rather than inserted as 1 so that no identifier
-  referenced from a commit message moves — the same reason the issue IDs are stable. It
-  still belongs to the first group and is done first.
+- **Numbering exception.** 47 was appended rather than inserted as 1, and 48 was appended
+  to the end of the test phase, so that no identifier referenced from a commit message
+  moves — the same reason the issue IDs are stable. Task 47 still belongs to the first group
+  and is done first; task 48 belongs with the tests.
 - **Merges made during the audit.** The unrelated no-op statement became part of task 23
   rather than its own item. ISSUE-17 stayed one issue with two tasks because the caller-visible
   symptom is identical. The port convention moved out of the security phase, where it did not
@@ -611,6 +627,7 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| The interactive dashboard is now tested: a pseudo-terminal harness types `p`/`r`/`e`/`c`/`q` into a live `mcps-mon` in CI, with no window and no credentials; it found a stale `engines` column header and then a chunked-read race in its own assertions | `692d475`, `62b9e88`, `4eaf7e9` |
 | A redirected `mcps-mon` frame was padded to an assumed 120x40 screen, so piped output carried a block of blank lines and the provider and node sections were capped to that height (a provider could be hidden behind "… N more"); the piped path now emits its content in full | `5d655dd` |
 | The monitor's name columns ran into the next one when a provider or node name was truncated (`Open Web Se…aggregator`); seen only by running the dashboard against the live cluster, now separated and covered by a test | `170fd6f` |
 | Reconciled the README and the compatibility research note: test count, no-key route count, and the human-readable text block instead of a prescribed JSON mirror of `structuredContent` | `bc56236` |

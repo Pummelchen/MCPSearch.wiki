@@ -102,7 +102,10 @@ swift run mcps-mon --iterations 1 --no-colour   # one plain snapshot
 ```
 
 A redirected frame is **not** sized for a screen: it carries exactly its content, with no
-blank filler and no section capped to an assumed height. The dashboard pads and caps when
+blank filler and no section capped to an assumed height. The interactive path — keys,
+colour and cursor control — is covered by `scripts/monitor_tty_smoke.py`, which drives a
+live dashboard through a pseudo-terminal rather than a window; see
+**[Testing](Testing)**. The dashboard pads and caps when
 it is drawing to a terminal, so the footer sits at the bottom of the display; a frame in a
 file or a pipe has no display to fill, and silently hiding a provider behind "… N more"
 would be the worse surprise.

@@ -154,6 +154,38 @@ contract requires.
 
 ---
 
+## Interactive smoke test (pseudo-terminal)
+
+```bash
+python3 scripts/monitor_tty_smoke.py
+```
+
+The dashboard's key handling, colour and cursor control only run when stdin and stdout are
+a terminal. A pipe is not one, and pressing keys by hand needs a window on somebody's
+desktop, so neither was usable for testing. A **pseudo-terminal is a kernel object with no
+GUI involved**: allocating one opens no window and touches no desktop.
+
+The script allocates a PTY, attaches a live `mcps-mon` to it in a 120x40 window, types the
+keys, and asserts on the frames and escape sequences that come back:
+
+1. startup hides the cursor and clears the screen;
+2. every frame homes the cursor and clears to the end of each line and the screen, so a
+   shorter frame cannot leave the previous one's tail behind;
+3. colour is on by default and `c` turns it off without disturbing the layout;
+4. `e` hides the per-node engine breakdown — the column header included — and restores it;
+5. `r` repaints immediately rather than on the next tick;
+6. `p` probes providers now, and a loopback SearXNG stub answers, so the provider turns OK;
+7. `q` exits 0, restores the cursor, clears to the end of the screen and prints the final
+   summary.
+
+It is hermetic: the stub is served on loopback and every provider variable is scrubbed from
+the child, so it needs no key, spends no credits and makes no external request.
+
+> Writing it paid for itself: `e` used to hide the engine data but leave the `engines`
+> column header in place, so the table advertised data it was not showing.
+
+---
+
 ## CI
 
 `.github/workflows/ci.yml` runs on `macos-26` (Xcode 26.x, Swift 6.3) for every push and
@@ -166,7 +198,9 @@ pull request to `main`:
 5. `python3 scripts/mcp_smoke.py --http` — starts the HTTP transport, waits for
    `/health`, drives a full stateful session over SSE, and checks that requests
    without a session, without SSE in `Accept`, and from a cross-origin page are refused
-6. `swift test` **again with provider credentials present**, proving hermeticity
+6. `python3 scripts/monitor_tty_smoke.py` — drives the interactive dashboard through a
+   pseudo-terminal: keys, colour, cursor control and clean exit
+7. `swift test` **again with provider credentials present**, proving hermeticity
 
 The toolchain version is asserted before anything else, because a
 `swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift. Actions are
