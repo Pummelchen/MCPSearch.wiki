@@ -213,6 +213,16 @@ server binary is missing, so a green run cannot mean the smoke tests never ran.
 
 ---
 
+## How the tests handle time
+
+The suite synchronises on awaited calls, not on sleeps: when an operation's completion is what a
+test waits for, `await` is the synchronisation and a sleep is a race with the scheduler. A real
+clock is used only where a real delay *is* the subject — a token-bucket refill, a `Retry-After`
+delay, a hanging provider cut off by the search budget — and those waits are bounded either by a
+race against a timeout (so an unclamped delay fails instead of hanging the run) or by a lower
+bound that proves the delay happened. Upper bounds, where they exist at all, are loose enough to
+survive a loaded CI runner and only catch a control that never fires.
+
 ## What CI has caught
 
 Automation is not ceremony here: it found three defects that local builds had hidden.

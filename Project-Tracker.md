@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `4edfd76` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (43 of 119 tasks done, **0 in progress**, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: an external `SIGINT`/`SIGTERM` now gives the terminal back instead of leaving the shell raw (B107, which closes B10), nested content containers no longer make extraction quadratic (B28: 7.19 s → 0.28 s on a 1.8 MB crafted page), and `swift-nio` is pinned exactly like the other direct dependencies (A05).
+**Last updated:** audit branch `audit/2026-09-13` at `43f50de` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (45 of 120 tasks done, 0 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the tool-argument guards and clamps are now tested (B32: six malformed shapes must each name the argument, `max_results` 50 → 20 and 0 → 1, `max_characters` 10 → the 1 000 floor), and the orchestrator tests stopped measuring the CI scheduler (B35).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 43 closed (A01–A05, A06–A11, B01–B22, B24–B29, B36, B38, B105, B107); 76 open (9 S2, 67 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 45 closed (A01–A05, A06–A11, B01–B22, B24–B29, B32, B35, B36, B38, B105, B107); 75 open (7 S2, 68 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
-folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **43 DONE, 0 PROGRESS, 76 START, 0 BLOCKED** — every task that has been opened is
+field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
+and `B108` found while recording CI (the actions pinned for Node 20). **45 DONE, 0 PROGRESS, 74 START, 0 BLOCKED** — every task that has been opened is
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -81,9 +81,11 @@ either finished or still to do; nothing is parked.
 | B107 (S2) | An external `SIGINT`/`SIGTERM` killed the process with the shell still in raw mode (found while fixing B10) | `aaab746` |
 | B28 (S2) | Nested content containers made `preferredContentRoot` re-walk every subtree: 7.19 s for a 1.8 MB crafted page | `a3fff01` |
 | A05 (S2) | `swift-nio` was the last direct dependency pinned by range rather than exactly | `09c5122` |
+| B32 (S2) | Tool-argument guards and clamps were untested beyond three malformed shapes | `6afd1bb` |
+| B35 (S2) | Orchestrator tests slept for a detached task that no longer exists and bounded the call by the CI scheduler | `a9430ff` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
-**Numbers right now.** Suite **442 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
+**Numbers right now.** Suite **444 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
 is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too, pyright runs at **strict** with 0 errors, and **semgrep reports 0 findings with no exclusion anywhere**. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
