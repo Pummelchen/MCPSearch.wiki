@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `6595e18` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (31 of 118 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. B104 turned out to be a stale incremental build rather than a code defect, so `mcps-mon` is fine in both configurations; B10 remains open.
+**Last updated:** audit branch `audit/2026-09-13` at `761966b` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (31 of 119 tasks done, 1 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Ctrl-C now quits the dashboard cleanly (B10, half done); an externally delivered SIGINT/SIGTERM still leaves the terminal raw (B107, open). CI is verifying.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -34,7 +34,7 @@ until Phase E passes.
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **31 DONE, 87 START, 0 BLOCKED.**
+`B103` found while fixing B04. **31 DONE, 1 PROGRESS (B10), 87 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -97,7 +97,7 @@ Full record: `AUDIT/ledger.md`, section A01.
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
-| Monitor | `mcps-mon` working; B104's "debug crash" was a stale incremental build, not a defect |
+| Monitor | `mcps-mon` working; B104's "debug crash" was a stale incremental build, not a defect. Ctrl-C quits cleanly (B10); an external `SIGINT`/`SIGTERM` still leaves the terminal raw (B107, open) |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
 | CI | **Green on `main`** (run `34732076012`) and **green on the audit branch** (run `34735662690`, both jobs, all new gates). The branch run had to be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
 
