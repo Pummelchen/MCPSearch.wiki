@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `a5ca6e9` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (47 of 120 tasks done, 0 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the environment-variable contract between `AppConfiguration.Key`, `example.env`, the scripts, `deploy/` and CI is now asserted by a test (A12), and the four untested branches of `DirectHTTPFetcher` — content-type gate, raw text, byte cap, timeout scoping — have loopback tests (B30).
+**Last updated:** audit branch `audit/2026-09-13` at `ddc3708` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (48 of 120 tasks done, 0 in progress, 0 blocked). `main` is unchanged at `f3dd8d9`. Since the last sync: the soak harness's `--providers` is authoritative again (B23, with a CI guard), and the environment-contract test no longer reads byte-code (A12 follow-up, `c287d9c`).
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 47 closed (A01–A05, A06–A12, B01–B22, B24–B30, B32, B35, B36, B38, B105, B107); 73 open (5 S2, 68 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 48 closed (A01–A05, A06–A12, B01–B23, B24–B30, B32, B35, B36, B38, B105, B107); 72 open (4 S2, 68 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 120 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
-and `B108` found while recording CI (the actions pinned for Node 20). **47 DONE, 0 PROGRESS, 73 START, 0 BLOCKED** — every task that has been opened is
+and `B108` found while recording CI (the actions pinned for Node 20). **48 DONE, 0 PROGRESS, 72 START, 0 BLOCKED** — every task that has been opened is
 either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -85,6 +85,7 @@ either finished or still to do; nothing is parked.
 | B35 (S2) | Orchestrator tests slept for a detached task that no longer exists and bounded the call by the CI scheduler | `a9430ff` |
 | A12 (S2) | Nothing linked `AppConfiguration.Key` to the strings in `example.env`, the scripts, `deploy/` and CI | `b886277` |
 | B30 (S2) | `DirectHTTPFetcher`'s content-type gate, raw-text path, byte cap and timeout mapping had no test | `699373d` |
+| B23 (S2) | `soak.py --providers` was not authoritative: an ambient `SEARCH_DISABLED_PROVIDERS` kept a requested provider disabled | `ddc3708` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **452 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
