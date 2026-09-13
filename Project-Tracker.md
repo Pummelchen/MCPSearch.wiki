@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `e1dc046` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (30 of 117 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. **B104 is open:** `mcps-mon` crashes on startup in a *debug* build (release and CI are fine); B10 was reverted rather than committed unverified.
+**Last updated:** audit branch `audit/2026-09-13` at `13d560a` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (30 of 117 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. **B104 is bisected:** the debug-only `mcps-mon` crash comes from B09's configuration change (main's `AppConfiguration.swift` is clean); it is intermittent, so the next step is a careful review or reimplementation of that diff, plus a "must not crash" PTY check.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -97,7 +97,7 @@ Full record: `AUDIT/ledger.md`, section A01.
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
-| Monitor | `mcps-mon` working in **release**; the debug build crashes on startup — B104, open |
+| Monitor | `mcps-mon` working in **release**; the debug build crashes intermittently on startup, bisected to B09's configuration change — B104, open |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
 | CI | **Green on `main`** (run `34732076012`) and **green on the audit branch** (run `34735662690`, both jobs, all new gates). The branch run had to be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
 
