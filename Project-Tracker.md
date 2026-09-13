@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `3b14174` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (94 of 129 tasks done, 0 in progress, 0 blocked, 35 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B112`, `B115` and folded seven findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
+**Last updated:** audit branch `audit/2026-09-13` at `d422e9e` — Phases A, B and D complete; Phase C resumed on the second machine and in progress (100 of 130 tasks done, 0 in progress, 0 blocked, 30 S3 open); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,16 +27,16 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: every S0/S1/S2 closed; 94 of 129 done; 35 open (S3) |
+| C — fix → test → audit | in progress: every S0/S1/S2 closed; 100 of 130 done; 30 open (S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 129 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+field); this page mirrors it. 130 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
 `B108` found while recording CI (the actions pinned for Node 20), `B109`–`B115` found by the
 handover re-read, `B116` from the intermittent suite failure found while establishing the baseline
-on the independent host, and `B117` from the residual `B83` deliberately left. **94 DONE, 0 PROGRESS, 35 START, 0 BLOCKED**; no S2 task remains open —
+on the independent host, and `B117` from the residual `B83` deliberately left, and `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived. **100 DONE, 0 PROGRESS, 30 START, 0 BLOCKED**; no S2 task remains open —
 every task is either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -50,6 +50,12 @@ every task is either finished or still to do; nothing is parked.
 | `B86` (S3) | Provisioning wrote nine logs through fixed, predictable `/tmp` paths and loaded the image from one. The real exposure is the write targets (`>` follows a symlink, so a local user could make this cached-sudo run truncate any file that account can write); the unverified load is defence in depth. One private `mktemp -d`/`0700` directory now holds every artefact, removed by an `EXIT` trap, and the tarball is explicit via `SEARXNG_IMAGE_TAR` with its `RepoDigests` checked after `docker load` | `688bb1e` |
 | `B78` (S3) | `ProviderStatus.State.probing` and `.unavailable` were never produced, so their renderer branches could not run. Deleted; the compiler and a before/after grep are the proof, since a deleted case cannot be named by a test. This interacts with open task `B76`, which owns the producer — recorded in B76's ledger note | `3d93267` |
 | `B64` (S3) | Malformed JSON from a live node fell through to the generic catch and was shown as `unreachable`, sending an operator after a network fault that did not exist. A dedicated `catch is DecodingError` now reports `.degraded` with the parse reason and the elapsed latency, reserving `.down` for transport failures | `6c68267` |
+| `B117` (S3) | The HTTP smoke chose a free port by closing the probe socket before the child bound, so the child could lose the bind race. The child-reporting handshake the finding offered is impossible without a production change (`--port 0` is rejected), and holding the probe socket across exec was re-measured as failing `Errno 48` with **and** without `SO_REUSEADDR` — so the honest fix is a bounded retry that fires only on the `Could not bind` marker, never retries a live-but-unhealthy child, and prints a note when it happens | `2b5d412` |
+| `B114` (S3) | `usage` was hand-written and omitted `--help`, the `streamable-http`/`streamable_http` aliases and the `--flag=value` form; the test that claimed to check it used substring matching, which is how `-h` passed as a substring of `--http-allowed-host`. `usage` is now rendered from the same `Flag`/`TransportName` tables `parse` dispatches on, and the test matches whole tokens | `fad4e85` |
+| `B113` (S3) | Configuration was loaded and validated, and the HTTP client and provider pipeline built, before `argv` was parsed — so B09's fatal config arm made `--help` exit 2 with no usage. Argv is now parsed first and `--help` handled before any configuration is read | `406302f` |
+| `B111` (S3) | Nullable enum arguments declared `["string", "null"]` but their `enum` excluded `null`, which JSON Schema reads conjunctively — so a strict client filling every `required` slot could not legally send the default. `null` is now in each enum, and the schema lint reports any property whose `type` admits null but whose `enum` does not | `74b8916` |
+| `B110` (S3) | `web_answer`'s `provider` had lost the `enum` `web_search`'s declares, though the schema called itself a mirror. Rather than copy it, both tools now reference one definition derived from `ProviderID.allCases`, and the lint compares mirrored tools structurally so the drift cannot recur | `a3bf795` |
+| `B50` (S3) | Provisioning destroyed the working instance before its replacement was proven on the production port. The canary only ever validated a spare loopback port, so a port conflict or a container that never answered JSON there left the node serving nothing. The swap is now reversible: the old container is renamed aside and stopped, the replacement is proven on the production port, and only then is the old one removed — with every fallible step rolling back | `65ae285` |
 | `B41` (S3) | The binary links two Apache-2.0 packages that ship a `NOTICE.txt` and no attribution file existed under any name. Reading the checkouts narrowed it: three more packages carry the Swift Runtime Library Exception, which waives the §4(a)/(b)/(d) attribution for embedded code, and `swift-sdk` is mid-transition MIT→Apache-2.0. `THIRD-PARTY-NOTICES.md` now carries the inventory and both notices, with a lockfile-drift gate | `50d3305` |
 | `B115` (S3) | The README claimed four keyless routes without stating the rule, and the four excluded Open Web Search for needing a supplied endpoint while including SearXNG, which needs one for the same reason. Two `Needs` cells were also wrong | `fa0f5b8` |
 | `B80` (S3) | `soak.py`'s `Server.read()` returned `None` for both EOF and a malformed stdout line, so a corrupted protocol stream was reported as a clean end of stream and the offending line discarded | `ed21eda` |
