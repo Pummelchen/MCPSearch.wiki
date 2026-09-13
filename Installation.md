@@ -135,12 +135,21 @@ the dependency on vendor API keys for the bulk of traffic. Our adapter supports 
 directly through `SEARXNG_BASE_URL`.
 
 ```bash
+cp deploy/.env.example deploy/.env
+printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" >> deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 export SEARXNG_BASE_URL=http://127.0.0.1:8888
 ```
 
 The compose file pins the SearXNG image by **digest** (not `latest`) and publishes it on
-`127.0.0.1:8888` only, so the local instance is loopback-only by default. See
+`127.0.0.1:8888` only, so the local instance is loopback-only by default.
+
+`SEARXNG_SECRET` is the session-signing key and it is **required**: compose refuses to start
+without it, and SearXNG itself refuses to run with its shipped placeholder. `deploy/.env` is
+git-ignored; `deploy/.env.example` shows the one-liner. The key lives in the environment rather
+than in the mounted `settings.yml` because SearXNG reads `server.secret_key` from
+`SEARXNG_SECRET` and lets the environment override the file — a placeholder committed to git
+would be the key actually in force. See
 **[Self-Hosting](Self-Hosting)** for the cluster and what the pin costs.
 
 Then verify it, rather than assuming it works:

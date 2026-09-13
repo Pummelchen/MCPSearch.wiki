@@ -60,7 +60,9 @@ created from `deploy/docker-compose.yml` (not a hand-run `docker run`), which pu
 on `127.0.0.1:8888` **only**. It was previously published on `0.0.0.0:8888` and was
 reachable from the LAN despite being unauthenticated; recreating it from compose fixed
 that. Verified: HTTP 200 from loopback, HTTP 000 from the machine's LAN address. It runs
-the pinned digest above.
+the pinned digest above. Its session-signing key comes from the required `SEARXNG_SECRET`
+environment variable (see **[Installation](Installation)**); no placeholder key is tracked in
+git.
 
 Docker Desktop's own auto-start **cannot** be used on this machine: its settings carry
 `AutoStart: false` with `AutoStartError: "option disabled because operation is not
