@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `7fe161f` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (29 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch; a run verifying the configuration-validation change is in flight.
+**Last updated:** audit branch `audit/2026-09-13` at `e1dc046` — Phases A–D complete, all S0/S1 closed, the S2 set in progress (30 of 117 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. **B104 is open:** `mcps-mon` crashes on startup in a *debug* build (release and CI are fine); B10 was reverted rather than committed unverified.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: all S0/S1 closed; 29 closed in total (A01–A04, A06–A11, B01–B09, B12–B17, B26, B27, B36, B38); 86 open (20 S2, 66 S3) |
+| C — fix → test → audit | in progress: all S0/S1 closed; 30 closed (A01–A04, A06–A11, B01–B09, B12–B17, B26, B27, B36, B38, B105); B104 open (debug-only monitor crash); 87 open (21 S2, 66 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **29 DONE, 86 START, 0 BLOCKED.**
+`B103` found while fixing B04. **30 DONE, 87 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -97,7 +97,7 @@ Full record: `AUDIT/ledger.md`, section A01.
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
-| Monitor | `mcps-mon` working; providers are probed once on the first frame, then only on `--probe`/`p` |
+| Monitor | `mcps-mon` working in **release**; the debug build crashes on startup — B104, open |
 | SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
 | CI | **Green on `main`** (run `34732076012`) and **green on the audit branch** (run `34735662690`, both jobs, all new gates). The branch run had to be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
 
