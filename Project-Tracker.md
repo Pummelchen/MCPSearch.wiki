@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `89f923a` — Phases A–D complete, Phase C underway (19 of 115 tasks closed, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. **CI is green on the branch**: run [`34735662690`](https://github.com/Pummelchen/MCPSearch/actions/runs/34735662690) passed both jobs with the new gates; a second dispatch is verifying the per-session HTTP transport.
+**Last updated:** audit branch `audit/2026-09-13` at `1131f73` — Phases A–D complete, and **every S1 task is closed** (20 of 115 tasks done, 0 blocked). `main` is still **unchanged at `f3dd8d9`**. CI is green on the branch ([`34736818618`](https://github.com/Pummelchen/MCPSearch/actions/runs/34736818618), both jobs and all the new gates); a run verifying the coverage change is in flight.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,14 +27,14 @@ until Phase E passes.
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | in progress: 19 closed (A01, A02, A03, A06, A07, A08, A09, A10, A11, B01, B02, B03, B04, B05, B06, B07, B08, B36, B38); 96 open |
+| C — fix → test → audit | in progress: **all 6 S1 tasks closed** — 20 closed in total (A01, A02, A03, A04, A06, A07, A08, A09, A10, A11, B01, B02, B03, B04, B05, B06, B07, B08, B36, B38); 95 open (29 S2, 66 S3) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json` |
 | E — verification on an independent host | not started |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
 field); this page mirrors it. 115 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102` found while fixing B02 and
-`B103` found while fixing B04. **19 DONE, 96 START, 0 BLOCKED.**
+`B103` found while fixing B04. **20 DONE, 95 START, 0 BLOCKED.**
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
 
@@ -58,12 +58,17 @@ folded from the five audit passes (17 duplicate reports merged), `B102` found wh
 | B38 (S3) | The CI job token kept the repository default scope; it is now `contents: read` | `0bf6a89` |
 | B36 (S3) | `.gitignore` missed the profile/coverage/byte-code output the documented runs produce | `26c0d71` |
 | B03 (S1) | The HTTP transport served exactly one MCP session per process, and it could never be released | `89f923a` |
+| A04 (S1) | The executables' coverage was unmeasurable: the MCP server reported 0 % while being thoroughly exercised | `1131f73` |
 | B05 | The temporary audit diagnostics file, deleted as part of A01 | `199a962` |
 
 **Numbers right now.** Suite **411 tests, 6 skipped, 0 failures** (baseline 371 — the added tests are A01's regressions plus the new redirect and conversion tests); debug and release builds warning-free; **AddressSanitizer clean**,
 where it aborted the process before A01's fix; ThreadSanitizer clean; **`swift-format lint --recursive --strict`
 is at 0** after A02, and the full-history secret scan is clean or waived in writing (A06); SwiftLint `--strict` and ruff are at zero too, pyright runs at **strict** with 0 errors, and **semgrep reports 0 findings with no exclusion anywhere**. Coverage, linters and
 scanner output live in `AUDIT/plan.md` and `AUDIT/baseline/`.
+
+**Coverage, and the executables.** The suite now reports coverage for the library *and* both executables: `WebSearchCore`
+91.3 %, `SwiftWebSearchMCP` **86.1 %** (it was 0 % — the MCP surface is driven as a subprocess, and its profile never
+reached the report), `MCPSMonitor` 30.1 %, `Sources/` overall **87.1 %** against the CI floor of 80 %.
 
 **A01, the one S0 fixed so far.** A page nested a few thousand elements deep killed the server
 process — reachable from one `web_open` call against a hostile URL — because `SwiftSoup` parses
