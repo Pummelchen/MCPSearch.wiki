@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `e808201`+ — **Phase E complete, PR [#1](https://github.com/Pummelchen/MCPSearch/pull/1) open against `main`** — Phases A, B and D complete; Phase C resumed on the second machine and in progress (133 of 134 tasks done, 0 in progress, 0 blocked, 0 S3 open (1 blocked with an owner named); **Phase E not started**. `main` is unchanged at `f3dd8d9`. This round closed `B41`, `B48`, `B49`, `B50`, `B64`, `B78`, `B80`, `B81`, `B82`, `B83`, `B86`, `B108`, `B109`, `B110`, `B111`, `B112`, `B113`, `B114`, `B115`, `B117` and folded eight findings the handover re-read turned up as `B109`–`B115`; `B83` also left a recorded residual as `B117`. The most consequential find of the round is that the suite is **not** reliably green on the independent host — `testToolArgumentClampsAreEnforced` failed about once in twenty runs, root-caused to a local-throttle boundary race and fixed as `B116`.
+**Last updated:** audit branch `audit/2026-09-13` at `692ffdc` — **the audit is complete and Phase E has passed.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) is open against `main` and is a **fast-forward** (`main` is still at `f3dd8d9` and was never pushed to). **133 DONE, 1 BLOCKED-with-owner, 0 START** of 134 tasks. Phase E was verified on `node1` from a **fresh clone** of the remote branch: 0 warnings, **588 tests / 0 failures on three consecutive runs**, coverage **91.6 %** of `Sources/` against the 80 % floor, and every scanner clean or waived in writing. The one open code defect is **B122** (see [Open issues](#open-issues)); the one recorded gap is B99's two-executables clause. Artifact: `AUDIT/evidence/PHASE-E-independent-host.txt`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -18,16 +18,16 @@ findings that are *not* defects but would otherwise have to be rediscovered.
 
 ---
 
-## Pre-production audit (in progress)
+## Pre-production audit (complete)
 
-A 12-section audit brief is being worked on the branch `audit/2026-09-13`. `main` is untouched
-until Phase E passes.
+A 12-section audit brief was worked through on the branch `audit/2026-09-13`. `main` was never
+touched during the audit; the finished branch is now offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1), which is a fast-forward.
 
 | Phase | State |
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | **complete**: every S0/S1/S2 closed and all 133 S3 tasks done; 1 task blocked with an owner named |
+| C — fix → test → audit | **complete**: every S0/S1/S2 closed; of the 89 S3 tasks 88 are DONE and 1 is BLOCKED-with-owner (`B122`) |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
 | E — verification on an independent host | ✅ **complete** on node1 from a fresh clone: 0 warnings, 588 tests / 0 failures on three consecutive runs, coverage **91.6 %** against the 80 % floor, every scanner clean or waived in writing, ledger terminal, wiki mirrored |
 
@@ -197,14 +197,15 @@ Full record: `AUDIT/ledger.md`, section A01.
 
 | Area | State |
 | --- | --- |
-| MCP server (stdio) | Working; 371 hermetic tests plus live verification against Tavily and DeepSeek |
+| **Pre-production audit** | **Complete.** 133 DONE, 1 BLOCKED-with-owner (`B122`), 0 START of 134 tasks. Phase E passed on `node1` from a fresh clone: 0 warnings, 588 tests / 0 failures on three consecutive runs, coverage **91.6 %** against the 80 % floor, every scanner clean or waived in writing. Offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1), a fast-forward |
+| MCP server (stdio) | Working; **588 hermetic tests** plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7). One session per client since the audit: each `initialize` gets its own server and transport, and `DELETE` releases it (B03) |
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
 | Answer synthesis | `web_answer` working; opt-in, grounded in fetched results only |
 | Monitor | `mcps-mon` working; B104's "debug crash" was a stale incremental build, not a defect. Ctrl-C quits cleanly and an external `SIGINT`/`SIGTERM` now restores the terminal too (B10, B107), asserted on a real pseudo-terminal in CI |
-| SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; the DNS-rebinding window is accepted and documented |
-| CI | **Green on `main`** (run `34732076012`) and **green on the audit branch** (run `34735662690`, both jobs, all new gates). The branch run had to be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
+| SSRF boundary | Embedded-IPv4 literals are unwrapped and classified; every redirect hop is re-validated; the DNS-rebinding window is accepted and documented |
+| CI | **Green on the audit branch** at every recorded HEAD, most recently run `34777123373` (both jobs, all gates). Branch runs must be dispatched by hand: the workflow listens on `main` pushes, PRs to `main` and `workflow_dispatch`. Runner capacity still queues runs before they start (ISSUE-13) |
 
 ---
 
@@ -213,6 +214,57 @@ Full record: `AUDIT/ledger.md`, section A01.
 Ordered by how likely each is to bite. `ID` is stable for reference in commits. Resolved
 IDs (1–5, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
 retains them so a task and its commit message stay traceable.
+
+### ISSUE-18 — `B122`: cancellation during answer synthesis is swallowed
+
+**Severity:** low · **Area:** correctness · **Status:** open, **owner decision required**
+
+`AnswerSynthesizer.complete` catches every transport error and rethrows
+`SearchError.synthesisFailed(Self.describe(error))`, and `synthesize` has no other throwing
+`await` — so no `CancellationError` can escape it. The tool layer therefore has a
+`catch is CancellationError` arm for the synthesis phase that **can never run**. Measured with a
+throwaway stdio probe: cancelling mid-synthesis returns **success** carrying the results, never the
+cancelled arm.
+
+This is the same class `B04` fixed for the search and fetch paths, which is why it is recorded
+rather than dismissed as a dead branch. **The two honest resolutions are mutually exclusive:**
+
+1. **Propagate cancellation** through synthesis, as search and fetch do — which changes
+   `AnswerSynthesizer` and requires **re-pinning `B97`**, which deliberately pinned the swallow.
+2. **Delete the arm** as dead code, accepting that a cancelled synthesis reports a failure.
+
+`B122` is BLOCKED with the maintainer named as owner precisely because this is a contract
+decision, not a mechanical fix. Caller-visible impact is small either way: a cancelled caller is
+gone, and the server returns a success result carrying the documents instead of the cancelled
+error. Full record: `AUDIT/ledger.md`, task `B122`.
+
+### ISSUE-19 — the fixes are not in `main` until PR #1 merges
+
+**Severity:** informational · **Area:** delivery
+
+Every fix in this audit lives on `audit/2026-09-13`; `main` is still `f3dd8d9`. Until
+[PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) merges, the three S0 and eight S1 fixes —
+including the nested page that killed the process, the response bodies buffered before the byte
+cap applied, and the compose secret-key override that named a variable SearXNG never reads — are
+**not** in the default branch. The PR is `MERGEABLE` and a fast-forward, so this is a one-click
+merge with no conflict.
+
+### ISSUE-20 — operational housekeeping left outstanding
+
+**Severity:** low · **Area:** process / security
+
+Three items the audit deliberately did not act on, recorded so they are not lost:
+
+* **A GitHub PAT is stored in cleartext in `.git/config`** of the audit checkout on `node1` (it is
+  not in the repository and not in any commit). It should be rotated and replaced with a
+  credential helper.
+* **One commit on the branch is authored `Node1 <node1@Node1.local>`** rather than `Pummelchen`
+  (`audit(B64): …`) — a delegated worker without an identity override. It is not a foreign or
+  imported commit, and it cannot be corrected without a force-push, which the audit forbids.
+* **`B99`'s "two executables against the same stub" contract is still open.** The scrub-list half
+  of that task is now enforced by `scripts/harness_tests.py` in CI, but comparing the server and
+  the monitor against one stub endpoint is a *different* contract and was recorded as an open gap
+  rather than implied closed.
 
 ### ISSUE-7 — HTTP transport has no authentication or TLS
 
@@ -790,6 +842,9 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| **The pre-production audit completed and Phase E passed on an independent host.** All 41 remaining S3 tasks closed, plus the earlier 93; the ledger is terminal apart from `B122`. Verified from a fresh clone of the branch on `node1`: 0 warnings (debug and release under `-warnings-as-errors`), 588 tests / 6 skipped / 0 failures on **three consecutive runs**, coverage **91.6 %** of `Sources/` against the 80 % floor (baseline 84.3 %, with the executables going from unmeasurable to measured), swift-format 0, swiftlint 0 in 92 files, ruff clean, pyright strict 0, shellcheck 2 pre-existing info notes, gitleaks full history (278 commits) 0 with a written waiver, osv-scanner 0, semgrep 0. Offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1). The suite was run three times because a *single* green run had already hidden a real defect (`B116`, a local-throttle race failing ~1 in 20 that CI passed repeatedly) | `e808201`, PR #1 |
+| The last S3 tasks closed: tool-layer cancellation arms tested (`B103`), and `HTTPError.invalidURL`'s free-form detail no longer echoed to the caller (`B121`). `B103`'s fourth arm proved **unreachable** and became the blocked `B122` | `1a915d8`, `03fa099` |
+| Audit task work on the independent host: Apache-2.0 notices carried plus a lockfile-drift gate (`B41`), the subprocess-harness deadline made real (`B70`), three diverged harnesses folded into one (`B71`), dead vendor DTO fields removed (`B66`), the query digest keyed instead of FNV-1a (`B85`), and the Jina Reader third party disclosed on every path (`B87`) | `50d3305` … `fea597a` |
 | Closed ISSUE-6 as **refused**: no vendor account will be provided, so the compatibility claim is now explicitly bounded rather than pending — wiki `Compatibility` gained a scope note and the README's compatibility bullet states the same bound | decision, `f3dd8d9` |
 | The interactive dashboard is now tested: a pseudo-terminal harness types `p`/`r`/`e`/`c`/`q` into a live `mcps-mon` in CI, with no window and no credentials; it found a stale `engines` column header and then a chunked-read race in its own assertions | `692d475`, `62b9e88`, `4eaf7e9` |
 | A redirected `mcps-mon` frame was padded to an assumed 120x40 screen, so piped output carried a block of blank lines and the provider and node sections were capped to that height (a provider could be hidden behind "… N more"); the piped path now emits its content in full | `5d655dd` |
@@ -840,6 +895,20 @@ Newest first. Each entry names the commit so the change can be found.
 ## Known limitations
 
 Accepted, not scheduled.
+
+* **`B79`'s per-connection reservation is not observable in RSS.** The finding is confirmed
+  against the pinned swift-nio source (`Content-Length` sized the head buffer, so 64 connections
+  could reserve 64 MiB before any body arrived) and the fix makes the policy ignore the header, but
+  the allocation is real **without being resident** — 64 head-only 1 MiB declarations grew RSS by
+  only ~1.9 MiB against a ~0.6 MiB control. The test therefore pins the *decision*, not the
+  allocator, and no non-flaky memory assertion was found.
+* **`MarkupDepth`'s `withContiguousStorageIfAvailable` fallback is unreachable from a test on this
+  platform** (a native `String` always hands out contiguous UTF-8), so `B93`'s assertion pins the
+  slice semantics that branch depends on rather than executing it.
+* **Eleven audit task premises were false, stale or incomplete** (`B57`, `B58`, `B79`, `B90`,
+  `B92`, `B98`, `B100`, `B101`, `B103`, `B106`, `B120`) and were caught only because each fix
+  verified against the code or a measurement **before** implementing. Every correction is in the
+  ledger. Treat the original Phase B findings as claims to check, not as settled facts.
 
 - `web_open` does not execute JavaScript; JS-heavy pages depend on the Jina Reader
   fallback.

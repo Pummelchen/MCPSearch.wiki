@@ -103,9 +103,12 @@ See **[Installation](Installation)** for client configuration examples.
 pseudo-terminal monitor test, and a second suite run with placeholder credentials. The
 shell that had kept CI red since `web_answer` landed is fixed.
 
-`main` is **not** where the audit work lives. The pre-production audit continues on the branch
-`audit/2026-09-13`, which is **139 commits ahead** of `main` and carries a larger suite (**489
-tests**), every S0/S1/S2 fix, and the gates that go with them; `main` is a strict ancestor of that
-branch, so the eventual merge is a fast-forward. Current work, open tasks and known limitations are
-tracked on the **[Project Tracker](Project-Tracker)**, which is updated after every push — its
+The pre-production audit on `audit/2026-09-13` is **complete**. It is **192 commits ahead** of `main`
+and carries a larger suite (**588 tests**), every S0/S1/S2 fix, and the gates that go with them.
+Phase E passed on an independent host (`node1`) from a fresh clone: 0 warnings, 588 tests with
+0 failures on three consecutive runs, and **91.6 %** line coverage of `Sources/` against an 80 %
+floor. It is offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) — a fast-forward,
+since `main` is a strict ancestor. The one open code defect is recorded on the
+[Project Tracker](Project-Tracker) along with the accepted limitations; the tracker's counts
+describe the branch, not `main`.
 counts describe the branch, not `main`.
