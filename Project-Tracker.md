@@ -267,6 +267,38 @@ Three items the audit deliberately did not act on, recorded so they are not lost
   the monitor against one stub endpoint is a *different* contract and was recorded as an open gap
   rather than implied closed.
 
+### ISSUE-21 — resolved: the AI code-scanning check is disabled
+
+**Severity:** informational · **Area:** CI · **Status:** **resolved** 2026-09-15
+
+GitHub's **AI Scan for pull requests** was auto-enabled on this repository and failed on **all ten**
+of its runs with:
+
+```
+MODEL: sweagent-capi:claude-opus-5
+CAPIError: 400 The requested model is not supported.
+```
+
+The Autofind job asks the Copilot CAPI for a model an individual Copilot plan does not serve, so it
+died in under 90 seconds **before reaching any scan** — it could never have reported a finding. It
+also gated nothing: `main` has no branch protection and no rulesets, so it only painted every pull
+request red.
+
+**Decision: disable it rather than leave a check that can only ever error.** `PATCH
+/repos/{owner}/{repo}/code-scanning/ai-scan` with `{"pr_scan": "disabled"}` — applied here and on all
+**13** non-archived `Pummelchen` repositories, which had each been auto-enabled and would have failed
+identically on their next pull request. The two archived repositories return 404 for the endpoint and
+carry no such setting. Recorded in the repository as `AUDIT/HANDOVER.md` (PR #3, merge `4d534962`).
+
+**This removes a broken check; it does not weaken a working one.** Verified empirically on the pull
+request that recorded the change: with `pr_scan` disabled, `Analyze (swift)` still runs and passes
+(13m20s), the `CodeQL` check passes, and both `build-and-test` and `static-analysis` pass.
+`code-scanning/default-setup` remains `configured` (swift, weekly, remote threat model), so the real
+SAST coverage is untouched — and it works again since `B127` restored the 6.3 manifest floor.
+
+Re-enabling is the same endpoint with `"enabled"`, and is worth revisiting only with a Copilot
+entitlement that serves the requested model.
+
 ### ISSUE-7 — HTTP transport has no authentication or TLS
 
 **Severity:** high if exposed · **Area:** security
@@ -847,6 +879,7 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| **ISSUE-21 closed: the AI code-scanning check is disabled.** It failed on all ten of its runs with `CAPIError: 400 The requested model is not supported` (it asked for `sweagent-capi:claude-opus-5`), never reached a scan and gated nothing. Verified afterwards that CodeQL's `Analyze (swift)` still runs and passes on pull requests and that `default-setup` remains `configured` | `4d534962`, PR #3 |
 | **The audit is merged into `main`.** PR #1 merged as merge commit `9c3b533` after CI on the final head passed every check (`build-and-test`, `static-analysis`, CodeQL). `main` now carries the 590-test suite, the 18-gate set and every S0/S1/S2/S3 fix | `9c3b533` |
 | **The go-live session closed the audit out: `B122`–`B127`, all DONE, 0 BLOCKED.** The parked cancellation decision was resolved as *propagate* (`B122`); the mandated Swift 6.4 / Xcode 27 toolchain was adopted in CI and in the record (`B123`); the coverage gate's hard-coded SwiftPM test-bundle path became a discovery after Swift 6.4 renamed the bundles (`B124`); `main` was merged into the branch so PR #1 is a fast-forward again (`B125`); the README's suite count and CI description were corrected (`B126`); and the 6.4 manifest floor was reverted to 6.3 because it had silently broken GitHub's CodeQL scan (`B127`). Phase E re-ran on `node2` from a fresh clone: 0 warnings, **590 tests / 0 failures**, coverage **91.7 %**, all 18 gates clean | `cf32cda`, `30474ca`, `f4680a7`, `4b59dfa`, `7846ea6`, `6e0f70a`, `60ef53e` |
 | **`B122` resolved: a cancelled synthesis is a cancellation again.** `AnswerSynthesizer` rethrows both cancellation shapes and adds a post-answer `Task.checkCancellation()` boundary, so `web_answer`'s cancelled arm runs. `B97`'s opposite pinned expectation was corrected in the same commit. Measured pre-fix: cancelling mid-synthesis returned **success** carrying the results and `Answer synthesis failed: The synthesis request failed.` | `cf32cda` |
