@@ -98,18 +98,20 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-**The pre-production audit on `audit/2026-09-13` is complete**, and the branch is now a
-**fast-forward over `main`** again: `main` advanced eight commits after [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
-was opened, which made the PR conflict, so `main` was merged into the branch (ledger `B125`) and
-GitHub reports it `MERGEABLE`. **138 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`,
-the cancellation-contract decision the audit had parked.
+**The pre-production audit is merged into `main`.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
+was merged on 2026-09-15 as the merge commit `9c3b533` — merged rather than rebased so that every
+audited commit keeps the SHA the ledger, the evidence artifacts and this tracker cite. `main` had
+advanced ten commits since the PR opened (badge refreshes, LICENSE and README changes); the one
+`README.md` conflict was resolved inside the branch (ledger `B125`) before the merge, and the merge
+itself had no conflicts.
 
-The branch carries **590 tests**, every S0/S1/S2 fix, and the gates that go with them: warnings as
+**139 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`, the cancellation-contract
+decision the audit had parked as BLOCKED-with-owner.
+
+`main` now carries **590 tests**, every S0/S1/S2/S3 fix, and the gates that go with them: warnings as
 errors, an 80 % coverage floor on `Sources/`, `swift-format`, SwiftLint, `ruff`, `pyright` (strict),
-`shellcheck`, `semgrep`, a full-history `gitleaks` scan and `osv-scanner`. Phase E was re-run on a
-node that did not develop the fix, from a fresh clone — see the
-[Project Tracker](Project-Tracker) — and the whole 18-gate set passes locally on the merge commit
-with 0 warnings in debug and release and `Sources/` line coverage at **91.7 %** against the floor.
-
-`main` itself is still the pre-audit tree until PR #1 lands; everything above describes the branch.
-The tracker's counts describe the branch, not `main`.
+`shellcheck`, `semgrep`, a full-history `gitleaks` scan and `osv-scanner`. Phase E was run twice from
+fresh clones on hosts that did not develop the changes — `node1` at `891b94f` and `node2` at
+`6e0f70a` — and the second run passed all 18 gates with 0 warnings on Swift 6.4 / Xcode 27,
+590 tests / 6 skipped / 0 failures and `Sources/` line coverage at **91.7 %** against the floor. See
+the [Project Tracker](Project-Tracker) and `AUDIT/evidence/PHASE-E-independent-host.txt`.

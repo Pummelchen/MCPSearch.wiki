@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `60ef53e` — **the audit is complete, every task is DONE, and Phase E has passed a second time on a host that did not develop the changes.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) is `MERGEABLE`: `main` advanced eight commits after the PR was opened, so it was merged *into* the branch (ledger `B125`) rather than rebased. **139 DONE, 0 PROGRESS, 0 START, 0 BLOCKED** of 139 tasks. Phase E was re-run on `node2` from a **fresh clone** at `6e0f70a`: 0 warnings on Swift 6.4 / Xcode 27, **590 tests / 6 skipped / 0 failures**, coverage **91.7 %** of `Sources/` against the 80 % floor, and all 18 gates clean. `B122`, the one parked code defect, is **resolved** — see [Recently resolved](#recently-resolved). Artifact: `AUDIT/evidence/PHASE-E-independent-host.txt`; the 2026-09-14 run is preserved as `PHASE-E-2026-09-14-node1.txt`.
+**Last updated:** 2026-09-15 — **the audit is merged into `main`** as the merge commit `9c3b533` ([PR #1](https://github.com/Pummelchen/MCPSearch/pull/1), merged rather than rebased so every audited commit keeps its SHA). **139 DONE, 0 PROGRESS, 0 START, 0 BLOCKED** of 139 tasks. Phase E ran twice from fresh clones on hosts that did not develop the changes — `node1` at `891b94f` and `node2` at `6e0f70a` — and the second run passed all 18 gates: 0 warnings on Swift 6.4 / Xcode 27, 590 tests / 6 skipped / 0 failures, coverage **91.7 %** of `Sources/` against the 80 % floor, every scanner clean or waived in writing. `B122`, the one parked code defect, is **resolved**. Artifact: `AUDIT/evidence/PHASE-E-independent-host.txt`; the 2026-09-14 run is preserved as `PHASE-E-2026-09-14-node1.txt`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -234,39 +234,19 @@ the replacement asserts the exact error type and rejects any other, where the ol
 one of three that reports a caller's cancellation as a failure. Full record: `AUDIT/ledger.md`, tasks
 `B122` and `B97`.
 
-### ISSUE-19 — the fixes are not in `main` until PR #1 merges
+### ISSUE-19 — resolved: the fixes are in `main`
 
-**Severity:** informational · **Area:** delivery
+**Severity:** informational · **Area:** delivery · **Status:** **resolved** 2026-09-15
 
-Every fix in this audit lives on `audit/2026-09-13`. `main` was at `f3dd8d9` when the audit
-finished, then advanced eight commits, which made the pull request conflict. `main` has since been
-merged **into** the branch (ledger `B125`), so [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
-is a **fast-forward and `MERGEABLE`** again; the remaining step is the merge itself. Until it lands,
-the three S0 and eight S1 fixes — including the nested page that killed the process, the response
-bodies buffered before the byte cap applied, and the compose secret-key override that named a
-variable SearXNG never reads — are **not** in the default branch.
+`main` was at `f3dd8d9` when the audit finished, then advanced ten commits, which made the pull request
+conflict. `main` was merged **into** the branch (`B125`) so the single `README.md` conflict was resolved
+where it was introduced, and [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) was then merged as
+the merge commit `9c3b533`. Every S0/S1 fix — the nested page that killed the process, the response
+bodies buffered before the byte cap applied, the compose secret-key override naming a variable SearXNG
+never reads — is now in the default branch.
 
-### ISSUE-21 — GitHub's AI code-scanning job fails with a Copilot service error
-
-**Severity:** informational · **Area:** CI (not actionable from the repository)
-
-The `Code scanning AI findings on PR #1` check fails on every head of PR #1 with:
-
-```
-CAPIError: 400 The requested model is not supported.
-##[error]Process completed with exit code 1.
-```
-
-It is GitHub Advanced Security's AI-powered finding job querying a Copilot model through
-`github-advanced-security`; it never runs on `main`, so there is no base-branch comparison, and
-nothing in the repository can influence which model the service requests. All eight runs of it
-(token: `gh run list` filtered on the workflow name) failed identically, on heads before and after
-the go-live session's changes, which is what rules out a code cause.
-
-**Action:** none available in-tree. Reported here so a failing check is not mistaken for a failing
-build, and so an operator can raise it with GitHub support or disable the feature if it is not
-wanted. It is not a required check — the repository has no branch protection — and it is not part of
-`.github/workflows/`.
+The merge is a **merge commit rather than a rebase** on purpose: a rebase-merge would rewrite the
+audited commits, and the ledger, the evidence artifacts and this tracker cite them by SHA.
 
 ### ISSUE-20 — operational housekeeping left outstanding
 
@@ -867,6 +847,7 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| **The audit is merged into `main`.** PR #1 merged as merge commit `9c3b533` after CI on the final head passed every check (`build-and-test`, `static-analysis`, CodeQL). `main` now carries the 590-test suite, the 18-gate set and every S0/S1/S2/S3 fix | `9c3b533` |
 | **The go-live session closed the audit out: `B122`–`B127`, all DONE, 0 BLOCKED.** The parked cancellation decision was resolved as *propagate* (`B122`); the mandated Swift 6.4 / Xcode 27 toolchain was adopted in CI and in the record (`B123`); the coverage gate's hard-coded SwiftPM test-bundle path became a discovery after Swift 6.4 renamed the bundles (`B124`); `main` was merged into the branch so PR #1 is a fast-forward again (`B125`); the README's suite count and CI description were corrected (`B126`); and the 6.4 manifest floor was reverted to 6.3 because it had silently broken GitHub's CodeQL scan (`B127`). Phase E re-ran on `node2` from a fresh clone: 0 warnings, **590 tests / 0 failures**, coverage **91.7 %**, all 18 gates clean | `cf32cda`, `30474ca`, `f4680a7`, `4b59dfa`, `7846ea6`, `6e0f70a`, `60ef53e` |
 | **`B122` resolved: a cancelled synthesis is a cancellation again.** `AnswerSynthesizer` rethrows both cancellation shapes and adds a post-answer `Task.checkCancellation()` boundary, so `web_answer`'s cancelled arm runs. `B97`'s opposite pinned expectation was corrected in the same commit. Measured pre-fix: cancelling mid-synthesis returned **success** carrying the results and `Answer synthesis failed: The synthesis request failed.` | `cf32cda` |
 | **`B127` — a self-inflicted regression caught by CI.** Raising the manifest floor to `swift-tools-version: 6.4` (`B123`) made GitHub's CodeQL Swift scan fail, because default setup builds with Swift 6.3.3 and cannot parse a 6.4 manifest. The floor is back at 6.3, where it is strictly more permissive; the mandated 6.4 is enforced by the CI gate (`xcode-27`, failing below 6.4) instead | `f4680a7`, `6e0f70a` |
