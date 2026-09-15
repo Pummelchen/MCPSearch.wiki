@@ -4,6 +4,47 @@
 
 ---
 
+## Fastest path: use a prebuilt binary
+
+Every [release](https://github.com/Pummelchen/MCPSearch/releases/latest) ships a macOS binary for
+**Apple silicon** (`arm64`, M1 and later) covering both executables, with checksums:
+
+```bash
+V=1.0.0
+BASE=https://github.com/Pummelchen/MCPSearch/releases/latest/download
+curl -LO "$BASE/mcps-$V-macos-arm64.tar.gz"
+curl -LO "$BASE/SHA256SUMS"
+shasum -a 256 -c SHA256SUMS --ignore-missing
+tar -xzf "mcps-$V-macos-arm64.tar.gz"
+cd "mcps-$V-macos-arm64"
+```
+
+The archive holds `SwiftWebSearchMCP` (the server), `mcps-mon` (the dashboard), `LICENSE`, and
+`THIRD-PARTY-NOTICES.md` — the Apache-2.0 attribution the distributed binary is required to carry.
+Nothing is installed system-wide: unpack it wherever you like and give your client the **absolute**
+path.
+
+> **Apple silicon only.** There is no Intel slice, and none is planned: the project is built and
+> verified on the `xcode-27` runner image, which is arm64-only. On an Intel Mac, build from source.
+
+> These binaries are **not code-signed or notarised**. A file fetched with `curl` carries no
+> quarantine flag and runs directly. One downloaded through a browser does carry it, so macOS will
+> either offer to allow it under **System Settings → Privacy & Security**, or strip the flag yourself:
+> `xattr -d com.apple.quarantine SwiftWebSearchMCP` (and the same for `mcps-mon`).
+
+Check the archive before trusting it:
+
+```bash
+lipo -info SwiftWebSearchMCP        # Non-fat file ... architecture: arm64
+./SwiftWebSearchMCP --help
+```
+
+The archive extracts into its own directory rather than into your working directory, so the two
+binaries keep their `LICENSE` and `THIRD-PARTY-NOTICES.md` beside them.
+
+Then continue at [Client configuration](#client-configuration). Everything below is for building from
+source instead.
+
 ## Requirements
 
 | Requirement | Version | Notes |
@@ -13,15 +54,15 @@
 | Xcode | 27.x | Provides the Swift 6.4 toolchain |
 | Python 3 | any | Only for the optional end-to-end smoke test |
 
-There is no runtime dependency on Node or Python. The build fetches three pinned
-dependencies:
+There is no runtime dependency on Node or Python. The build fetches three direct dependencies, all
+pinned exactly so a fresh resolve cannot move the graph:
 
 - [`modelcontextprotocol/swift-sdk`](https://github.com/modelcontextprotocol/swift-sdk)
   `0.12.1` — exact pin
 - [`scinfu/SwiftSoup`](https://github.com/scinfu/SwiftSoup) `2.13.5` — exact pin
-- [`apple/swift-nio`](https://github.com/apple/swift-nio) `from: 2.65.0` — a version
-  range, not an exact pin. It backs the optional Streamable HTTP transport; the MCP SDK
-  already depends on it, so it adds nothing new to the resolved graph
+- [`apple/swift-nio`](https://github.com/apple/swift-nio) `2.102.0` — exact pin. It backs the
+  optional Streamable HTTP transport; the MCP SDK already depends on it, so it adds nothing new to
+  the resolved graph
 
 ## Build
 
@@ -212,15 +253,17 @@ Startup diagnostics appear on stderr, including which providers were configured.
 A `swift-tools-version` mismatch fails loudly rather than mysteriously:
 
 ```
-error: 'mcpsearch': package 'mcpsearch' is using Swift tools version 6.3.0
-but the installed version is 5.10.0
+error: 'mcpsearch': package 'mcpsearch' is using Swift tools version 6.4.0
+but the installed version is 6.3.3
 ```
 
-That means the selected toolchain is too old. Select a newer Xcode:
+That means the selected toolchain is too old — Xcode 26.x ships Swift 6.3.3, and this package needs
+Xcode 27. List what is installed and select it:
 
 ```bash
-sudo xcode-select -s /Applications/Xcode_26.6.app
-swift --version
+ls -d /Applications/Xcode*.app
+sudo xcode-select -s /Applications/Xcode_27.app     # or your Xcode 27 bundle
+swift --version                                     # expect "Swift version 6.4"
 ```
 
 ## Next steps
@@ -228,3 +271,7 @@ swift --version
 - **[Configuration](Configuration)** — every environment variable
 - **[Tools Reference](Tools-Reference)** — what to call and what comes back
 - **[Troubleshooting](Troubleshooting)** — if a search returns nothing
+- **[Releases](https://github.com/Pummelchen/MCPSearch/releases)** and
+  **[CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)** — what changed,
+  and the prebuilt binaries
+- **[Compatibility](Compatibility)** — what OpenAI, Anthropic and the schema rules require

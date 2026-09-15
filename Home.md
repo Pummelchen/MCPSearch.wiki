@@ -82,17 +82,37 @@ filling the gap.
 
 ## Quick start
 
+**Download a binary** (Apple silicon, M1 and later) from the
+[latest release](https://github.com/Pummelchen/MCPSearch/releases/latest), or build from source:
+
 ```bash
 swift build -c release
 ```
+
+Give the server at least one provider — every credential is optional, and with none it still starts
+and says what is missing:
 
 ```bash
 export TAVILY_API_KEY=tvly-...   # or BRAVE_SEARCH_API_KEY, or SEARXNG_BASE_URL
 ```
 
-Point your MCP client at the resulting `SwiftWebSearchMCP` executable. There is no
-mandatory account: the server runs with zero credentials and reports what is missing.
-See **[Installation](Installation)** for client configuration examples.
+Point your MCP client at the `SwiftWebSearchMCP` executable:
+
+```json
+{
+  "mcpServers": {
+    "web-search": {
+      "command": "/absolute/path/to/SwiftWebSearchMCP",
+      "env": { "TAVILY_API_KEY": "tvly-..." }
+    }
+  }
+}
+```
+
+That is the whole setup — stdout carries protocol framing only, diagnostics go to stderr. See
+**[Installation](Installation)** for the prebuilt-binary route, more client examples and the HTTP
+transport, and **[CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)** for
+what changed in this version.
 
 ---
 
