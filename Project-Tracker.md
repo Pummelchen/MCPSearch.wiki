@@ -246,6 +246,28 @@ the three S0 and eight S1 fixes — including the nested page that killed the pr
 bodies buffered before the byte cap applied, and the compose secret-key override that named a
 variable SearXNG never reads — are **not** in the default branch.
 
+### ISSUE-21 — GitHub's AI code-scanning job fails with a Copilot service error
+
+**Severity:** informational · **Area:** CI (not actionable from the repository)
+
+The `Code scanning AI findings on PR #1` check fails on every head of PR #1 with:
+
+```
+CAPIError: 400 The requested model is not supported.
+##[error]Process completed with exit code 1.
+```
+
+It is GitHub Advanced Security's AI-powered finding job querying a Copilot model through
+`github-advanced-security`; it never runs on `main`, so there is no base-branch comparison, and
+nothing in the repository can influence which model the service requests. All eight runs of it
+(token: `gh run list` filtered on the workflow name) failed identically, on heads before and after
+the go-live session's changes, which is what rules out a code cause.
+
+**Action:** none available in-tree. Reported here so a failing check is not mistaken for a failing
+build, and so an operator can raise it with GitHub support or disable the feature if it is not
+wanted. It is not a required check — the repository has no branch protection — and it is not part of
+`.github/workflows/`.
+
 ### ISSUE-20 — operational housekeeping left outstanding
 
 **Severity:** low · **Area:** process / security
