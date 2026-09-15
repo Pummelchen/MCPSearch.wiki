@@ -7,7 +7,7 @@
 Working record for MCPSearch: what is open, what was observed, and why decisions were
 made. Updated after each push.
 
-**Last updated:** audit branch `audit/2026-09-13` at `692ffdc` — **the audit is complete and Phase E has passed.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) is open against `main` and is a **fast-forward** (`main` is still at `f3dd8d9` and was never pushed to). **133 DONE, 1 BLOCKED-with-owner, 0 START** of 134 tasks. Phase E was verified on `node1` from a **fresh clone** of the remote branch: 0 warnings, **588 tests / 0 failures on three consecutive runs**, coverage **91.6 %** of `Sources/` against the 80 % floor, and every scanner clean or waived in writing. The one open code defect is **B122** (see [Open issues](#open-issues)); the one recorded gap is B99's two-executables clause. Artifact: `AUDIT/evidence/PHASE-E-independent-host.txt`.
+**Last updated:** audit branch `audit/2026-09-13` at `aaf9d38` — **the audit is complete, every task is DONE, and Phase E has passed a second time on a host that did not develop the changes.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) is `MERGEABLE`: `main` advanced eight commits after the PR was opened, so it was merged *into* the branch (ledger `B125`) rather than rebased. **139 DONE, 0 PROGRESS, 0 START, 0 BLOCKED** of 139 tasks. Phase E was re-run on `node2` from a **fresh clone** at `6c91ef1`: 0 warnings on Swift 6.4 / Xcode 27, **590 tests / 6 skipped / 0 failures**, coverage **91.7 %** of `Sources/` against the 80 % floor, and all 18 gates clean. `B122`, the one parked code defect, is **resolved** — see [Recently resolved](#recently-resolved). Artifact: `AUDIT/evidence/PHASE-E-independent-host.txt`; the 2026-09-14 run is preserved as `PHASE-E-2026-09-14-node1.txt`.
 
 **How to read this page.** [Open issues](#open-issues) are things to fix, each with
 evidence and a proposed action. The [action plan](#action-plan) turns them into a
@@ -27,16 +27,16 @@ touched during the audit; the finished branch is now offered as [PR #1](https://
 | --- | --- |
 | A — inventory, baseline, environment | ✅ complete (`AUDIT/inventory.md`, `AUDIT/environment.md`, `AUDIT/baseline/`) |
 | B — L0–L7 passes + placeholder sweep | ✅ complete: 121 findings, one committed record each in `AUDIT/findings/` |
-| C — fix → test → audit | **complete**: every S0/S1/S2 closed; of the 89 S3 tasks 88 are DONE and 1 is BLOCKED-with-owner (`B122`) |
+| C — fix → test → audit | **complete**: every S0/S1/S2/S3 task closed, including `B122`, the cancellation-contract decision that had been parked |
 | D — fold new findings | ✅ folded: `B01`–`B101` in `AUDIT/ledger.md` / `ledger.json`, plus `B109`–`B115` from the handover re-read and `B117` from `B83`'s residual |
-| E — verification on an independent host | ✅ **complete** on node1 from a fresh clone: 0 warnings, 588 tests / 0 failures on three consecutive runs, coverage **91.6 %** against the 80 % floor, every scanner clean or waived in writing, ledger terminal, wiki mirrored |
+| E — verification on an independent host | ✅ **complete twice**: `node1` at `891b94f` (2026-09-14) and **`node2` at `6c91ef1`** (2026-09-15, the go-live session), each from a fresh clone — 0 warnings on Swift 6.4 / Xcode 27, 590 tests / 0 failures, coverage **91.7 %** against the 80 % floor, all 18 gates clean, ledger terminal, wiki mirrored |
 
 **Task tracker.** `AUDIT/ledger.md` is authoritative for the audit (the JSON twin carries every
-field); this page mirrors it. 134 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
+field); this page mirrors it. 139 tasks: `A01`–`A12` from the first enumeration, `B01`–`B101`
 folded from the five audit passes (17 duplicate reports merged), `B102`–`B107` found while fixing,
 `B108` found while recording CI (the actions pinned for Node 20), `B109`–`B115` found by the
 handover re-read, `B116` from the intermittent suite failure found while establishing the baseline
-on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, `B119` from the residual B106's evidence turned up, `B120` from the residual B102 left, `B121` surfaced by B96's new status-mapper coverage, and `B122` found while closing B103. **133 DONE, 0 PROGRESS, 0 START, 1 BLOCKED-with-owner**; no S2 task remains open —
+on the independent host, and `B117` from the residual `B83` deliberately left, `B118` from the invalid `--transport` error B114's worker found still contradicts the usage text it had just derived, `B119` from the residual B106's evidence turned up, `B120` from the residual B102 left, `B121` surfaced by B96's new status-mapper coverage, and `B122` found while closing B103. The **go-live session** then closed `B122` (the cancellation-contract decision), `B123` (the mandated Swift 6.4 toolchain), `B124` (the coverage gate's hard-coded test bundle), `B125` (the reconciliation with `main`), `B126` (the README's stale suite count) and `B127` (the CodeQL regression the manifest floor caused). **139 DONE, 0 PROGRESS, 0 START, 0 BLOCKED** —
 every task is either finished or still to do; nothing is parked.
 
 **Closed so far, each with before/after evidence in `AUDIT/evidence/`:**
@@ -197,8 +197,8 @@ Full record: `AUDIT/ledger.md`, section A01.
 
 | Area | State |
 | --- | --- |
-| **Pre-production audit** | **Complete.** 133 DONE, 1 BLOCKED-with-owner (`B122`), 0 START of 134 tasks. Phase E passed on `node1` from a fresh clone: 0 warnings, 588 tests / 0 failures on three consecutive runs, coverage **91.6 %** against the 80 % floor, every scanner clean or waived in writing. Offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1), a fast-forward |
-| MCP server (stdio) | Working; **588 hermetic tests** plus live verification against Tavily and DeepSeek |
+| **Pre-production audit** | **Complete.** 139 DONE, 0 START, 0 BLOCKED of 139 tasks. Phase E passed again on `node2` from a fresh clone at `6c91ef1`: 0 warnings on Swift 6.4 / Xcode 27, 590 tests / 0 failures, coverage **91.7 %** against the 80 % floor, all 18 gates clean. Offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1), `MERGEABLE` |
+| MCP server (stdio) | Working; **590 hermetic tests** plus live verification against Tavily and DeepSeek |
 | HTTP transport | Working; loopback by default, **no auth and no TLS by design** (ISSUE-7). One session per client since the audit: each `initialize` gets its own server and transport, and `DELETE` releases it (B03) |
 | Client compatibility | Schemas satisfy the documented strict-mode rules for OpenAI, Anthropic and Open Responses, and are linted; verified by rules, local protocol tests and a real socket — **no vendor round trip**, by decision |
 | Self-hosted search | 5 SearXNG instances (this Mac + node1–4), all healthy; image pinned by digest |
@@ -215,39 +215,36 @@ Ordered by how likely each is to bite. `ID` is stable for reference in commits. 
 IDs (1–5, 8, 11, 12, 14–17) are no longer listed; the [action plan](#action-plan) below
 retains them so a task and its commit message stay traceable.
 
-### ISSUE-18 — `B122`: cancellation during answer synthesis is swallowed
+### ISSUE-18 — `B122`: resolved — cancellation now propagates through synthesis
 
-**Severity:** low · **Area:** correctness · **Status:** open, **owner decision required**
+**Severity:** low · **Area:** correctness · **Status:** **resolved** 2026-09-15, commit `cf32cda`
 
-`AnswerSynthesizer.complete` catches every transport error and rethrows
-`SearchError.synthesisFailed(Self.describe(error))`, and `synthesize` has no other throwing
-`await` — so no `CancellationError` can escape it. The tool layer therefore has a
-`catch is CancellationError` arm for the synthesis phase that **can never run**. Measured with a
-throwaway stdio probe: cancelling mid-synthesis returns **success** carrying the results, never the
-cancelled arm.
+Closed as **propagate**, the posture `B04` established for search and fetch.
+`AnswerSynthesizer.complete` rethrows both shapes of a cancellation — the `CancellationError`
+`URLSessionHTTPClient.send` throws before a request is built, and the `HTTPError.cancelled` it
+produces when the request was already in flight — instead of folding them into
+`SearchError.synthesisFailed`, and `synthesize` adds a `Task.checkCancellation()` boundary after the
+answer arrives. The tool layer's synthesis cancelled arm is reachable, and
+`ToolCancellationTests.testACancelledWebAnswerSynthesisPhaseSaysCancelled` measures it through a real
+stdio session. `B97`'s opposite expectation was re-pinned in the same change and recorded as such:
+the replacement asserts the exact error type and rejects any other, where the old test accepted any
+`SearchError` mentioning "cancelled".
 
-This is the same class `B04` fixed for the search and fetch paths, which is why it is recorded
-rather than dismissed as a dead branch. **The two honest resolutions are mutually exclusive:**
-
-1. **Propagate cancellation** through synthesis, as search and fetch do — which changes
-   `AnswerSynthesizer` and requires **re-pinning `B97`**, which deliberately pinned the swallow.
-2. **Delete the arm** as dead code, accepting that a cancelled synthesis reports a failure.
-
-`B122` is BLOCKED with the maintainer named as owner precisely because this is a contract
-decision, not a mechanical fix. Caller-visible impact is small either way: a cancelled caller is
-gone, and the server returns a success result carrying the documents instead of the cancelled
-error. Full record: `AUDIT/ledger.md`, task `B122`.
+**Deleting the arm was rejected** — it is smaller, but it would leave the synthesis path as the only
+one of three that reports a caller's cancellation as a failure. Full record: `AUDIT/ledger.md`, tasks
+`B122` and `B97`.
 
 ### ISSUE-19 — the fixes are not in `main` until PR #1 merges
 
 **Severity:** informational · **Area:** delivery
 
-Every fix in this audit lives on `audit/2026-09-13`; `main` is still `f3dd8d9`. Until
-[PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) merges, the three S0 and eight S1 fixes —
-including the nested page that killed the process, the response bodies buffered before the byte
-cap applied, and the compose secret-key override that named a variable SearXNG never reads — are
-**not** in the default branch. The PR is `MERGEABLE` and a fast-forward, so this is a one-click
-merge with no conflict.
+Every fix in this audit lives on `audit/2026-09-13`. `main` was at `f3dd8d9` when the audit
+finished, then advanced eight commits, which made the pull request conflict. `main` has since been
+merged **into** the branch (ledger `B125`), so [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
+is a **fast-forward and `MERGEABLE`** again; the remaining step is the merge itself. Until it lands,
+the three S0 and eight S1 fixes — including the nested page that killed the process, the response
+bodies buffered before the byte cap applied, and the compose secret-key override that named a
+variable SearXNG never reads — are **not** in the default branch.
 
 ### ISSUE-20 — operational housekeeping left outstanding
 
@@ -255,9 +252,11 @@ merge with no conflict.
 
 Three items the audit deliberately did not act on, recorded so they are not lost:
 
-* **A GitHub PAT is stored in cleartext in `.git/config`** of the audit checkout on `node1` (it is
-  not in the repository and not in any commit). It should be rotated and replaced with a
-  credential helper.
+* **A GitHub PAT is stored in cleartext in `.git/config` of the local checkouts** (it is not in the
+  repository and not in any commit). **Re-confirmed 2026-09-15**: the token appears in the remote URL
+  of two local wiki clones under `~/Downloads/` (`mcps-wiki-ro`, `chatbots-wiki-ro`), both mode
+  `0644`. Rotating it and moving to a credential helper is a **human action** — the audit is not
+  permitted to rotate credentials, so it is recorded here rather than acted on.
 * **One commit on the branch is authored `Node1 <node1@Node1.local>`** rather than `Pummelchen`
   (`audit(B64): …`) — a delegated worker without an identity override. It is not a foreign or
   imported commit, and it cannot be corrected without a force-push, which the audit forbids.
@@ -364,6 +363,10 @@ run is again queued rather than failed.
 ---
 
 ## Action plan
+
+> **Superseded as the live list.** This numbered plan is the pre-audit task list for `main`. From
+> 2026-09-13 the work moved to `audit/2026-09-13`, and the authoritative list is `AUDIT/ledger.md`
+> (mirrored below). It is kept because commit messages reference these numbers.
 
 Numbered so a task can be named in a commit message. Ordered by risk: restore the build
 first, then the security hole, then what callers actually see, then quality, tests,
@@ -842,6 +845,11 @@ Newest first. Each entry names the commit so the change can be found.
 
 | Item | Commit |
 | --- | --- |
+| **The go-live session closed the audit out: `B122`–`B127`, all DONE, 0 BLOCKED.** The parked cancellation decision was resolved as *propagate* (`B122`); the mandated Swift 6.4 / Xcode 27 toolchain was adopted in CI and in the record (`B123`); the coverage gate's hard-coded SwiftPM test-bundle path became a discovery after Swift 6.4 renamed the bundles (`B124`); `main` was merged into the branch so PR #1 is a fast-forward again (`B125`); the README's suite count and CI description were corrected (`B126`); and the 6.4 manifest floor was reverted to 6.3 because it had silently broken GitHub's CodeQL scan (`B127`). Phase E re-ran on `node2` from a fresh clone: 0 warnings, **590 tests / 0 failures**, coverage **91.7 %**, all 18 gates clean | `cf32cda`, `30474ca`, `f4680a7`, `4b59dfa`, `7846ea6`, `6c91ef1`, `aaf9d38` |
+| **`B122` resolved: a cancelled synthesis is a cancellation again.** `AnswerSynthesizer` rethrows both cancellation shapes and adds a post-answer `Task.checkCancellation()` boundary, so `web_answer`'s cancelled arm runs. `B97`'s opposite pinned expectation was corrected in the same commit. Measured pre-fix: cancelling mid-synthesis returned **success** carrying the results and `Answer synthesis failed: The synthesis request failed.` | `cf32cda` |
+| **`B127` — a self-inflicted regression caught by CI.** Raising the manifest floor to `swift-tools-version: 6.4` (`B123`) made GitHub's CodeQL Swift scan fail, because default setup builds with Swift 6.3.3 and cannot parse a 6.4 manifest. The floor is back at 6.3, where it is strictly more permissive; the mandated 6.4 is enforced by the CI gate (`xcode-27`, failing below 6.4) instead | `f4680a7`, `6c91ef1` |
+| **`B125` — `main` merged into the branch, conflict resolved by keeping both sides.** `main` advanced eight commits after PR #1 opened (traffic badge, LICENSE copyright holder, README badges and Contact section), leaving one conflicting file. The exact merge command and its rollback were committed *before* the operation | `4b59dfa` |
+| **`B124` — the coverage gate stopped naming SwiftPM's test bundle.** Swift 6.4 emits one `*.xctest` per test target under `out/Products`, so the hard-coded `SwiftWebSearchMCPPackageTests.xctest` no longer existed and `llvm-cov export` failed. The step now discovers the bundles and fails loudly when there are none | `30474ca` |
 | **The pre-production audit completed and Phase E passed on an independent host.** All 41 remaining S3 tasks closed, plus the earlier 93; the ledger is terminal apart from `B122`. Verified from a fresh clone of the branch on `node1`: 0 warnings (debug and release under `-warnings-as-errors`), 588 tests / 6 skipped / 0 failures on **three consecutive runs**, coverage **91.6 %** of `Sources/` against the 80 % floor (baseline 84.3 %, with the executables going from unmeasurable to measured), swift-format 0, swiftlint 0 in 92 files, ruff clean, pyright strict 0, shellcheck 2 pre-existing info notes, gitleaks full history (278 commits) 0 with a written waiver, osv-scanner 0, semgrep 0. Offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1). The suite was run three times because a *single* green run had already hidden a real defect (`B116`, a local-throttle race failing ~1 in 20 that CI passed repeatedly) | `e808201`, PR #1 |
 | The last S3 tasks closed: tool-layer cancellation arms tested (`B103`), and `HTTPError.invalidURL`'s free-form detail no longer echoed to the caller (`B121`). `B103`'s fourth arm proved **unreachable** and became the blocked `B122` | `1a915d8`, `03fa099` |
 | Audit task work on the independent host: Apache-2.0 notices carried plus a lockfile-drift gate (`B41`), the subprocess-harness deadline made real (`B70`), three diverged harnesses folded into one (`B71`), dead vendor DTO fields removed (`B66`), the query digest keyed instead of FNV-1a (`B85`), and the Jina Reader third party disclosed on every path (`B87`) | `50d3305` … `fea597a` |

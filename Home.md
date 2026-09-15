@@ -10,12 +10,12 @@ clients reliable public-web search and page fetching over stdio.
 | | |
 | --- | --- |
 | Repository | [Pummelchen/MCPSearch](https://github.com/Pummelchen/MCPSearch) |
-| Language | Swift 6.3.3, strict concurrency (language mode 6) |
+| Language | Swift 6.4, strict concurrency (language mode 6) |
 | Transport | MCP over stdio (default) and Streamable HTTP (opt-in) |
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 371 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 590 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | License | MIT |
 
 ---
@@ -36,7 +36,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | 4 open issues, observations, decisions, known limitations |
+| **[Project Tracker](Project-Tracker)** | Open issues, observations, decisions, known limitations |
 
 ---
 
@@ -98,17 +98,18 @@ See **[Installation](Installation)** for client configuration examples.
 
 ## Project status
 
-**CI is green** for the latest `main` (`f3dd8d9`, run `34732076012`): debug build, the
-371-test suite, the release build, the stdio and Streamable HTTP smoke tests, the
-pseudo-terminal monitor test, and a second suite run with placeholder credentials. The
-shell that had kept CI red since `web_answer` landed is fixed.
+**The pre-production audit on `audit/2026-09-13` is complete**, and the branch is now a
+**fast-forward over `main`** again: `main` advanced eight commits after [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
+was opened, which made the PR conflict, so `main` was merged into the branch (ledger `B125`) and
+GitHub reports it `MERGEABLE`. **138 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`,
+the cancellation-contract decision the audit had parked.
 
-The pre-production audit on `audit/2026-09-13` is **complete**. It is **192 commits ahead** of `main`
-and carries a larger suite (**588 tests**), every S0/S1/S2 fix, and the gates that go with them.
-Phase E passed on an independent host (`node1`) from a fresh clone: 0 warnings, 588 tests with
-0 failures on three consecutive runs, and **91.6 %** line coverage of `Sources/` against an 80 %
-floor. It is offered as [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1) — a fast-forward,
-since `main` is a strict ancestor. The one open code defect is recorded on the
-[Project Tracker](Project-Tracker) along with the accepted limitations; the tracker's counts
-describe the branch, not `main`.
-counts describe the branch, not `main`.
+The branch carries **590 tests**, every S0/S1/S2 fix, and the gates that go with them: warnings as
+errors, an 80 % coverage floor on `Sources/`, `swift-format`, SwiftLint, `ruff`, `pyright` (strict),
+`shellcheck`, `semgrep`, a full-history `gitleaks` scan and `osv-scanner`. Phase E was re-run on a
+node that did not develop the fix, from a fresh clone — see the
+[Project Tracker](Project-Tracker) — and the whole 18-gate set passes locally on the merge commit
+with 0 warnings in debug and release and `Sources/` line coverage at **91.7 %** against the floor.
+
+`main` itself is still the pre-audit tree until PR #1 lands; everything above describes the branch.
+The tracker's counts describe the branch, not `main`.

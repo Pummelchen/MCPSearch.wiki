@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 371 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 590 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |
@@ -20,7 +20,7 @@ swift test
 ## Local development on a synced folder
 
 The commands above are correct for a normal checkout and are exactly what CI runs on a
-clean `macos-26` runner. On a machine where the repository lives inside Dropbox, a plain
+clean `xcode-27` runner. On a machine where the repository lives inside Dropbox, a plain
 `swift build` can still stall even after the evicted `.build` state has been cleared:
 `swift-frontend` blocks in `pread` at 0% CPU while `fileproviderd` saturates a core.
 Building to a scratch path **outside** the synced folder is the verified workaround:
@@ -188,7 +188,7 @@ the child, so it needs no key, spends no credits and makes no external request.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on `macos-26` (Xcode 26.x, Swift 6.3) for every push and
+`.github/workflows/ci.yml` runs on the `xcode-27` image (Swift 6.4) for every push and
 pull request to `main`:
 
 1. `swift build --build-tests`

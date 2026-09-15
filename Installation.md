@@ -8,9 +8,9 @@
 
 | Requirement | Version | Notes |
 | --- | --- | --- |
-| Swift | **6.3.3** | The manifest declares `swift-tools-version: 6.3`; older toolchains cannot parse it |
+| Swift | **6.4** | What the project is built and verified with. The manifest's floor is `swift-tools-version: 6.3`, so an older toolchain can still build it; CI fails if the compiler is below 6.4 |
 | macOS | 13 or newer | The MCP Swift SDK declares macOS 13 as its minimum |
-| Xcode | 26.x | Provides the Swift 6.3 toolchain |
+| Xcode | 27.x | Provides the Swift 6.4 toolchain |
 | Python 3 | any | Only for the optional end-to-end smoke test |
 
 There is no runtime dependency on Node or Python. The build fetches three pinned
