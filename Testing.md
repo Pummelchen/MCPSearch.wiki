@@ -188,8 +188,13 @@ the child, so it needs no key, spends no credits and makes no external request.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on the `xcode-27` image (Swift 6.4) for every push and
-pull request to `main`:
+`.github/workflows/ci.yml` and `.github/workflows/codeql.yml` both run on the `xcode-27` image
+(Swift 6.4) for every push and pull request to `main`; CodeQL additionally runs on a weekly schedule
+and on manual dispatch.
+
+`ci.yml` has two jobs.
+
+**`build-and-test`:**
 
 1. `swift build --build-tests`
 2. `swift test`
@@ -203,11 +208,23 @@ pull request to `main`:
    `SIGINT`/`SIGTERM`) leaves the line discipline canonical and echoing again; it also feeds
    a SearXNG-shaped instance escape sequences in an engine name and asserts none reach the tty
 7. `swift test` **again with provider credentials present**, proving hermeticity
+8. a coverage floor on `Sources/` (80 %) and, before it, a lockfile-drift check
+
+**`static-analysis`:** `swift-format` (`--strict`), SwiftLint (`--strict`), `ruff check` and
+`ruff format --check`, `pyright` (strict, pinned), `shellcheck`, `semgrep`, a full-history
+`gitleaks` scan, `osv-scanner`, and the third-party-notice check.
+
+**`codeql.yml`** runs CodeQL over the Swift sources in **advanced setup**, with a manual build — the
+repository's own `swift build --build-tests -Xswiftc -warnings-as-errors` between `init` and
+`analyze` — because CodeQL's *default setup* builds with a Swift 6.3.3 runner image that cannot parse
+this manifest at all. Because the Swift extractor builds its database by tracing the build, this job
+deliberately has **no build cache**: a restored `.build` would make the traced build a no-op and
+produce an empty database, which is an analysis that reports nothing because it saw nothing.
 
 The toolchain version is asserted before anything else, because a
-`swift-tools-version: 6.3` manifest cannot even be parsed by an older Swift; if
+`swift-tools-version: 6.4` manifest cannot even be parsed by an older Swift; if
 `swift -version` cannot be parsed the step fails rather than skipping its own comparison. Actions are
-pinned by commit SHA and the SwiftPM dependency graph is cached, so a run is reproducible
+pinned by commit SHA and the SwiftPM dependency graph is cached in `ci.yml`, so a run is reproducible
 and fits the runner budget. The end-to-end harnesses **fail** rather than skip when the
 server binary is missing, so a green run cannot mean the smoke tests never ran.
 
