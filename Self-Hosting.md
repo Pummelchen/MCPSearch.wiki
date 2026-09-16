@@ -38,14 +38,13 @@ Point the server at any one of them:
 export SEARXNG_BASE_URL=http://100.66.125.48:8888
 ```
 
-### The image is pinned by digest
+### The container path remains, and its image is pinned by digest
 
-Both `deploy/docker-compose.yml` and `deploy/provision-node.sh` pin
+The fleet runs native, but `deploy/docker-compose.yml` stays as the container alternative and pins
 `searxng/searxng@sha256:e084201aa606fafce2151c8dc2844c9c3309025e90fbe7163b4f5e5183e474f0`
-instead of `latest`. It is the **linux/arm64** image that is actually running and
-answering JSON on this cluster (Apple Silicon nodes), so the compose file is arm64-only on
-purpose; upstream `latest` had already moved to a different digest. To update: pull the new
-tag, exercise it, then replace the digest in both files.
+instead of `latest`. It is the **linux/arm64** image, so that file is arm64-only on purpose;
+upstream `latest` had already moved to a different digest. **Nothing in the fleet runs it** —
+`deploy/provision-node.sh` installs natively — so treat it as an option, not the deployment.
 
 ## Provisioning a node
 
@@ -55,75 +54,47 @@ Each node's account matches its hostname — `node1` on `node1`, and so on:
 ssh node1@node1.local 'SUDO_PASSWORD=... bash -s' < deploy/provision-node.sh
 ```
 
-The script is idempotent: re-running it converges rather than duplicating. It installs
-Homebrew if absent, Colima, the docker CLI, the instance, and registers start-at-login.
+The script is idempotent: re-running converges rather than duplicating. It is deliberately thin —
+sudo, Homebrew, `git`, and a Python the native build accepts — and then it fetches the repository
+and runs `deploy/install.sh --method native --searxng-only`. The install has one implementation,
+the one a workstation install uses, so provisioning cannot drift from what is deployed. It used to
+build a Colima container, and by the end that produced something other than what every node was
+actually running.
 
-`deploy/install.sh` on a node adopts a working instance instead of installing a second one:
-it probes `127.0.0.1:8888` with a real JSON query first, so an instance that is already
-serving is left alone regardless of how it was started.
+`--searxng-only` is what makes that work: a cluster node is search infrastructure, so it needs
+neither a Swift toolchain nor a published release, and the installer's mandatory-SearXNG gate still
+applies — a node gets the same *answer a real query or fail* verification a workstation does.
 
-**To inspect a node's container, name the context.** On machines that have both Colima and
-Docker Desktop installed, the `docker` CLI can default to the `desktop-linux` context while the
-instance actually runs inside Colima:
+Options are environment variables, because the script arrives on stdin: `SEARXNG_PORT`,
+`SEARXNG_BIND` (default `0.0.0.0`, since the nodes serve the tailnet), `MCPS_REF`, `MCPS_REPO_DIR`,
+and `FORCE=1` to replace a running instance rather than adopt it. An instance that is already
+serving is adopted and verified, never rebuilt.
 
-```bash
-docker ps                          # empty, and looks like SearXNG is not installed
-docker --context colima ps         # the mcps-searxng container, and its real uptime
-```
+It reports the Tailscale address, a LAN fallback, or neither — never a hostname printed as if it
+were a URL.
+### This Mac is node1, and it runs native too
 
-This is a reporting problem, not a deployment one — the instance keeps serving on `:8888` — but
-it makes a healthy node look uninstalled. All four nodes run the digest-pinned image.
+There is no separate container instance for the workstation any more: node1 is this machine, its
+SearXNG is the same native `launchd` service as every other node's, and it binds `0.0.0.0:8888`
+like the rest of the cluster. The container path in `deploy/docker-compose.yml` is unused here.
 
-It also **validates a new image in a canary container** on a spare loopback port before
-touching the running one: only once the canary answers `format=json` is the live container
-replaced, so a bad pull or an incompatible image cannot leave the node serving nothing. It
-generates a per-node secret key so the tracked placeholder is never what signs a running
-instance, and it reports the Tailscale address, a LAN fallback, or neither — never a
-hostname printed as if it were a URL.
+An earlier version of this page described a Docker Desktop instance on this Mac and a
+`com.mcpsearch.docker-autostart` LaunchAgent that existed to start it at login. **Neither is
+present**: no SearXNG container exists on any machine, Docker Desktop is not running, and the agent
+is not installed. It was there because the container needed Docker running; the native service does
+not.
+### Traps worth knowing before touching another node
 
-**Docker Desktop is deliberately not used** on the cluster nodes. It requires a GUI
-session, and these are headless Mac Minis. Colima is a headless docker-compatible
-runtime; the VM is sized to 2 CPU / 2 GB so it fits on an 8 GB machine.
-
-### The instance on this Mac
-
-This machine is different: it has a GUI and uses Docker Desktop. Its local SearXNG is
-created from `deploy/docker-compose.yml` (not a hand-run `docker run`), which publishes it
-on `127.0.0.1:8888` **only**. It was previously published on `0.0.0.0:8888` and was
-reachable from the LAN despite being unauthenticated; recreating it from compose fixed
-that. Verified: HTTP 200 from loopback, HTTP 000 from the machine's LAN address. It runs
-the pinned digest above. Its session-signing key comes from the required `SEARXNG_SECRET`
-environment variable (see **[Installation](Installation)**); no placeholder key is tracked in
-git.
-
-Docker Desktop's own auto-start **cannot** be used on this machine: its settings carry
-`AutoStart: false` with `AutoStartError: "option disabled because operation is not
-permitted when registering app service"`, so macOS refuses to register Docker's app
-service. A user LaunchAgent is installed instead —
-`~/Library/LaunchAgents/com.mcpsearch.docker-autostart.plist`, label
-`com.mcpsearch.docker-autostart` — which runs `/usr/bin/open -a /Applications/Docker.app`
-at login with `RunAtLoad`. It is installed and loaded; it has **not** been tested through
-a reboot.
-
-To remove it:
-
-```bash
-launchctl bootout gui/$(id -u)/com.mcpsearch.docker-autostart
-rm ~/Library/LaunchAgents/com.mcpsearch.docker-autostart.plist
-```
-
-### Four traps, each of which presents as something else
-
-These cost the most time during rollout and are worth knowing before touching another
-node.
+The first still applies to the native provisioner; the other three belong to the container path,
+which is no longer what the fleet runs but is still supported.
 
 | Symptom | Real cause | Handling |
 | --- | --- | --- |
-| "brew: command not found" on a machine that has Homebrew | An ssh command runs a **non-login** shell, so `brew shellenv` is never applied | Check `/opt/homebrew/bin/brew` before concluding anything is missing |
+| "brew: command not found" on a machine that has Homebrew | An ssh command runs a **non-login** shell, so `brew shellenv` is never applied | Check `/opt/homebrew/bin/brew` before concluding anything is missing — `provision-node.sh` does |
 | `brew install docker` exits non-zero, yet installs fine | It cannot symlink Docker Desktop completions into an `/Applications/Docker.app` that is absent | Verify the binaries, not brew's exit status |
 | `docker: command not found` after a successful install | lima's `docker.lima` already occupies the name, so linking is skipped | `brew link --overwrite docker` |
-| Every pull fails: `docker-credential-desktop: executable file not found` | A leftover `~/.docker/config.json` points at the Desktop credential helper | Strip `credsStore`; public images need no credentials |
-
+| Every pull fails: `docker-credential-desktop: executable file not found` | A Docker Desktop credential helper that a non-interactive session cannot reach | Use `--method native`, which needs no container runtime |
+| A loaded `launchd` job reported as missing | `launchctl list \| grep -q` under `pipefail`: `grep` exits at the first match, SIGPIPEs `launchctl`, and the pipeline returns 141 | Read all the input — `grep … >/dev/null`, not `grep -q` |
 ## Measured behaviour
 
 | Property | Result |
