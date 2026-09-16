@@ -147,6 +147,21 @@ A best-effort adapter over an undocumented public interface. **Disabled by defau
 - It is *more* capable than SearXNG's own DuckDuckGo engine on the same connection:
   that engine drives DuckDuckGo with scripted form POSTs and is CAPTCHA-challenged even
   from an egress where this adapter returns results.
+- **On a DNS-blocking network the failure looks like a TLS defect, and is not.** The name
+  resolves to a block-page address, so the connection lands somewhere else and the
+  certificate check fails first. Measured on one such network: the system resolver *and*
+  `1.1.1.1`, `8.8.8.8` and `9.9.9.9` all returned the same block-page address, so changing
+  resolvers does not help — only encrypted DNS does. `HTTPClient` now names the cause in
+  the failure reason (*"…which usually means the name is intercepted or blocked on this
+  network"*), because the bare wording reads like a bug in this code.
+- **Fixing DNS is not enough.** Reaching DuckDuckGo's real address still yields an
+  interactive CAPTCHA — *"Unfortunately, bots use DuckDuckGo too… Select all squares
+  containing a duck"* — returned as HTTP 202 on `html.duckduckgo.com`, `lite.duckduckgo.com`
+  and `duckduckgo.com/html`, with a bot user-agent and a browser one alike, requests spaced
+  15 s apart. `api.duckduckgo.com`, the Instant Answer API, is challenged the same way, and
+  SearXNG's own DuckDuckGo engine reported `unresponsive: duckduckgo` on the same host.
+  From such an egress the provider is unavailable and **the fix is a different egress, not a
+  different request**.
 
 ## Startpage
 
