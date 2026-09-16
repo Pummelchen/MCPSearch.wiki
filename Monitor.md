@@ -16,24 +16,38 @@ swift run mcps-mon --probe    # also measure provider latency and errors on ever
 ```
   MCPSearch Monitor  providers and nodes            up 4m12s  cycle 1.2s  refreshed 05:31:08
 ────────────────────────────────────────────────────────────────────────────────────────────
-  PROVIDERS   3 ok · 1 failing · 6 without credentials
-    provider        kind       state       last     avg   n   ok%  note
-  ● Tavily          index      OK        3241ms  3120ms   5  100%  last ok 05:31:02
-  ○ Brave Search    index      NO KEY         –       –   –     –  set BRAVE_SEARCH_API_KEY
-  ● DuckDuckGo      scraper    OK        1398ms  1502ms  10  100%  last ok 05:31:02
-  ✖ Startpage       scraper    FAIL       917ms       –   0    0%  Startpage is temporarily unavailable.
-  ● Parallel Sear…  aggregator OK        2457ms  2390ms  10  100%  last ok 05:31:02
+  PROVIDERS   4 ok · 1 failing · 4 without credentials
+    provider       kind        state       last     avg   n   ok%  note
+  ● Tavily       index       OK        3241ms  3120ms   5  100%  last ok 05:31:02
+  – Brave Search index       NO KEY         –       –   –     –  set BRAVE_SEARCH_API_KEY
+  – Mojeek       index       NO KEY         –       –   –     –  set MOJEEK_API_KEY
+  – Exa          search      NO KEY         –       –   –     –  set EXA_API_KEY
+  ● SearXNG      aggregator  OK         986ms   986ms  28  100%  last ok 05:31:02
+  – Open Web Se… aggregator  NO KEY         –       –   –     –  set OPEN_WEB_SEARCH_URL
+  ● DuckDuckGo   scraper     OK         877ms   877ms  10  100%  last ok 05:31:02
+  ✖ Startpage    scraper     FAIL       645ms       –   0    0%  Startpage is temporarily unavailable.
+  ● Parallel Se… aggregator  OK        1687ms  1687ms  10  100%  last ok 05:31:02
 
-  SEARXNG NODES   5 up · 0 down
+  SEARXNG NODES   4 up · 0 down
     node          state       latency  results   ok  engines
-  ● this-mac      UP         1225ms       23 100%  duckduckgo, google cse
-  ● node1         UP         2109ms       29 100%  brave, google cse
-  ● node2         UP         1661ms       29 100%  brave, google cse
-  ● node3         UP         1241ms       29 100%  brave, google cse
-  ● node4          UP         752ms       29 100%  brave, google cse
+  ● node1         UP          6101ms       25 100%  duckduckgo, google cse
+  ● node2         UP          2020ms       20 100%  duckduckgo, google cse
+  ● node3         UP          6078ms       25 100%  duckduckgo, google cse
+  ● node4         UP          1745ms       25 100%  duckduckgo, google cse
 ────────────────────────────────────────────────────────────────────────────────────────────
+  ⚠ 4 provider(s) have no credentials; press p to probe the rest
   p probe providers  ·  r refresh now  ·  e toggle engines  ·  c toggle colour  ·  q quit
 ```
+
+`node1` in that frame is **this** machine. The local instance is probed over loopback and named
+after the host, and its remote entry is then dropped rather than listed twice. The list used to
+carry a loopback `this-mac` *and* `node1`, which made four machines report as five — and because
+the engine warning threshold is a fraction of the node count, that duplicate doubled one node's
+failing engine into *"unavailable on 2 node(s)"*, a fleet-level warning for a single machine.
+
+`macbook-ab` is absent **by design**: it binds loopback only, so no other machine can reach it. It
+appears as the local node when the monitor runs there. To have it probed from elsewhere, rebind it
+with `deploy/install.sh --method native --bind 0.0.0.0`.
 
 ## Choosing what to probe
 
@@ -51,7 +65,7 @@ free, but the first frame still performs one provider probe per configured keyed
 
 | Flag | Purpose |
 | --- | --- |
-| `--node <name=url>` | Add a node (repeatable). Defaults to this machine plus node1–4 |
+| `--node <name=url>` | Add a node (repeatable). Defaults to this machine's own instance plus node1–4, with the local machine not listed twice |
 | `--no-nodes` | Skip node probing entirely |
 | `--interval <seconds>` | Refresh interval, default 10 |
 | `--probe` | Also probe providers with a real search on every refresh |
@@ -89,8 +103,11 @@ do not all hit the same cached page upstream.
   environment variable to set.
 - **Average latency** is over successful probes only, so a slow failure cannot skew it.
 - **`ok%`** is successes over attempts for this session, not a provider SLA.
-- The **warnings** line calls out the things worth acting on. An engine failing on most
-  nodes is a provider-level problem, not a node-level one, and is surfaced as such.
+- The **warnings** line calls out what is worth acting on, most urgent first: **this machine's own
+  instance being down** (the local server has lost its local provider, which is a different
+  problem from a remote node being unreachable), then remote nodes unreachable, then an engine
+  failing on most nodes — a provider-level problem, not a node-level one — and finally providers
+  still without credentials.
 
 ## Non-interactive use
 
