@@ -171,12 +171,28 @@ it may be the engine's own request shape. Check directly before drawing conclusi
 So "DuckDuckGo is blocked" is really **two unrelated faults**, and only one of them is
 about the network path:
 
-1. **The Indonesian ISP poisons the name.** `dig html.duckduckgo.com` returns
-   `rpz.biznet.` with `202.169.44.80`, an address that serves nothing — hence HTTP 000.
-   This is DNS policy, and it is applied **to every resolver including 8.8.8.8 and
-   1.1.1.1**, so it is transparent interception, not a resolver preference anyone can
-   change by editing `/etc/resolv.conf`. Only other names are affected: `www.bing.com`
-   and `search.brave.com` resolve normally.
+1. **The ISP redirects UDP/53 and answers with an RPZ block.** `dig html.duckduckgo.com`
+   returns `rpz.biznet.` with `202.169.44.80`, an address that serves nothing — hence HTTP 000.
+   Only other names are affected: `www.bing.com` and `search.brave.com` resolve normally.
+
+   An earlier version of this page concluded that the block "applied to every resolver
+   including 8.8.8.8 and 1.1.1.1", and that no resolver change could help. **That was wrong.**
+   Those queries agreed because they never left the ISP — only UDP/53 is redirected. The
+   responder identifies itself, which is what settles it:
+
+   ```bash
+   dig @1.1.1.1 CH TXT id.server       # UDP/53 → "noc-dev"  (the ISP's Unbound 1.19.2)
+   dig @1.1.1.1 +tcp CH TXT id.server  # TCP/53 → "cgk01"    (Cloudflare, Jakarta)
+   dig @1.1.1.1 +tcp duckduckgo.com    # → 20.43.161.105, the real address
+   ```
+
+   TCP/53, DoT and DoH all return the true address, so this is fixable without leaving the LAN
+   — and on a Tailscale network it is a single setting. MagicDNS (`100.100.100.100`) is the
+   system resolver on every machine and forwards to the DHCP-provided ISP resolvers, which is
+   why every Mac inherits the block. Set a **DoH global nameserver**
+   (`https://cloudflare-dns.com/dns-query`) on the Tailscale admin console's DNS page and turn
+   on **Override local DNS**; the whole tailnet then resolves over DoH and the redirect never
+   applies.
 2. **SearXNG's DuckDuckGo engine is challenged even from a clean address.** From this
    Mac's German egress — where a plain GET returns results — SearXNG still reports
    `SearxEngineCaptchaException: CAPTCHA (wt-wt)` and `curl_cffi ... SSLError`. Its
@@ -184,8 +200,8 @@ about the network path:
    fingerprinted. This is a *request-shape* problem, not an IP-reputation problem.
 
 Because fault 1 is DNS and not routing, it can be worked around **without leaving the
-LAN**. Pinning the real address bypasses the poisoned resolver entirely, verified from
-node1:
+LAN** — by the tailnet DoH nameserver above, which fixes every machine at once, or for a
+single command by pinning the real address. Verified from node1:
 
 ```bash
 curl --resolve html.duckduckgo.com:443:40.114.177.156 \
