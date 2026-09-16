@@ -15,7 +15,7 @@ clients reliable public-web search and page fetching over stdio.
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 591 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 593 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | License | MIT |
 
 ---
@@ -120,12 +120,12 @@ what changed in this version.
 
 ## Current release
 
-**[`v1.0.1`](https://github.com/Pummelchen/MCPSearch/releases/latest)** is the current release:
+**[`v1.2.0`](https://github.com/Pummelchen/MCPSearch/releases/latest)** is the current release:
 prebuilt **arm64** binaries for Apple silicon (M1 and later, macOS 13 or newer) covering both
 executables, with `SHA256SUMS` beside them. [CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)
 records what changed in each version.
 
-What the released build is checked against: **591 tests**, a **0-warning** build under
+What the released build is checked against: **593 tests**, a **0-warning** build under
 `-warnings-as-errors` on Swift 6.4 / Xcode 27, an **80 % coverage floor** on `Sources/`, and a gate
 set of `swift-format`, SwiftLint, `ruff`, `pyright`, `shellcheck`, `semgrep`, a full-history
 `gitleaks` scan and `osv-scanner`.
