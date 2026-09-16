@@ -10,14 +10,16 @@ short list below.
 
 For anything not listed here, open an issue at <https://github.com/Pummelchen/MCPSearch/issues>.
 
+Operational matters that belong to whoever runs this deployment — the state of an individual
+machine, credentials, and access to hosts outside this project — are deliberately **not** tracked
+here.
+
 ---
 
 ## Open
 
 | Item | What it needs |
 | --- | --- |
-| **[#16 — rotate the GitHub PAT stored in cleartext](https://github.com/Pummelchen/MCPSearch/issues/16).** The token sits in the remote URL in `.git/config` of two local wiki clones under `~/Downloads/` (`mcps-wiki-ro`, `chatbots-wiki-ro`), mode `0644`. It is not in any repository or commit; the exposure is local disk, backups and anything running as this user | Revoke the token, issue a replacement with an expiry, and re-point the clones so the secret is not embedded. A **human action** — no code change can close it |
-| **`node5` is unprovisioned.** `node5@100.99.92.66` rejects authentication, and the "account matches the hostname" hypothesis that explained node1–4 is **disproved** — `node5`, `andreborchert` and `admin` are each rejected | The correct account, a password reset, or the public key installed. Nothing else depends on node5: the other four nodes and this Mac carry the cluster |
 | **The second half of the "two executables against one stub" contract is unasserted.** The scrub-list half is enforced by `scripts/harness_tests.py` in CI, but running **both the server and the monitor against one stub endpoint** is a different contract and was never asserted | A test that points `SwiftWebSearchMCP` and `mcps-mon` at the same stub and compares what each reports |
 | **One commit is authored `Node1 <node1@Node1.local>`** instead of the project identity | Nothing that should be done: correcting it needs a force-push, which this project does not do. Recorded so a future reader does not read it as a foreign commit |
 
