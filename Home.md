@@ -125,10 +125,10 @@ advanced ten commits since the PR opened (badge refreshes, LICENSE and README ch
 `README.md` conflict was resolved inside the branch (ledger `B125`) before the merge, and the merge
 itself had no conflicts.
 
-**139 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`, the cancellation-contract
+**140 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`, the cancellation-contract
 decision the audit had parked as BLOCKED-with-owner.
 
-`main` now carries **590 tests**, every S0/S1/S2/S3 fix, and the gates that go with them: warnings as
+`main` now carries **591 tests**, every S0/S1/S2/S3 fix, and the gates that go with them: warnings as
 errors, an 80 % coverage floor on `Sources/`, `swift-format`, SwiftLint, `ruff`, `pyright` (strict),
 `shellcheck`, `semgrep`, a full-history `gitleaks` scan and `osv-scanner`. Phase E was run twice from
 fresh clones on hosts that did not develop the changes — `node1` at `891b94f` and `node2` at

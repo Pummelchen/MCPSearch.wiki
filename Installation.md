@@ -10,7 +10,9 @@ Every [release](https://github.com/Pummelchen/MCPSearch/releases/latest) ships a
 **Apple silicon** (`arm64`, M1 and later) covering both executables, with checksums:
 
 ```bash
-V=1.0.0
+# Resolve the newest release rather than pinning a version here, so this snippet cannot go stale.
+V=$(curl -sSL -o /dev/null -w '%{url_effective}' \
+     https://github.com/Pummelchen/MCPSearch/releases/latest | sed 's#.*/tag/v##')
 BASE=https://github.com/Pummelchen/MCPSearch/releases/latest/download
 curl -LO "$BASE/mcps-$V-macos-arm64.tar.gz"
 curl -LO "$BASE/SHA256SUMS"
@@ -19,8 +21,10 @@ tar -xzf "mcps-$V-macos-arm64.tar.gz"
 cd "mcps-$V-macos-arm64"
 ```
 
-The archive holds `SwiftWebSearchMCP` (the server), `mcps-mon` (the dashboard), `LICENSE`, and
-`THIRD-PARTY-NOTICES.md` — the Apache-2.0 attribution the distributed binary is required to carry.
+The archive holds `SwiftWebSearchMCP` (the server), `mcps-mon` (the dashboard), `LICENSE`,
+`THIRD-PARTY-NOTICES.md` — the Apache-2.0 attribution the distributed binary is required to carry —
+and `README-binaries.txt`, which repeats the platform floor, the architecture and the notarisation
+position for anyone who unpacks it without reading this page.
 Nothing is installed system-wide: unpack it wherever you like and give your client the **absolute**
 path.
 
@@ -35,7 +39,7 @@ path.
 Check the archive before trusting it:
 
 ```bash
-lipo -info SwiftWebSearchMCP        # Non-fat file ... architecture: arm64
+lipo -archs SwiftWebSearchMCP        # arm64 — and nothing else
 ./SwiftWebSearchMCP --help
 ```
 

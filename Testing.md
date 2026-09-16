@@ -199,7 +199,9 @@ and on manual dispatch.
 1. `swift build --build-tests`
 2. `swift test`
 3. `swift build -c release`
-4. `python3 scripts/mcp_smoke.py` — stdio handshake and stdout purity
+4. `python3 scripts/mcp_smoke.py` — stdio handshake and stdout purity. It also asserts the
+   server reports the version in the repository's `VERSION` file, so a binary cannot ship
+   claiming a version it was not built from
 5. `python3 scripts/mcp_smoke.py --http` — starts the HTTP transport, waits for
    `/health`, drives a full stateful session over SSE, and checks that requests
    without a session, without SSE in `Accept`, and from a cross-origin page are refused
@@ -211,8 +213,12 @@ and on manual dispatch.
 8. a coverage floor on `Sources/` (80 %) and, before it, a lockfile-drift check
 
 **`static-analysis`:** `swift-format` (`--strict`), SwiftLint (`--strict`), `ruff check` and
-`ruff format --check`, `pyright` (strict, pinned), `shellcheck`, `semgrep`, a full-history
-`gitleaks` scan, `osv-scanner`, and the third-party-notice check.
+`ruff format --check`, `pyright` (strict, pinned), `shellcheck` over `deploy/provision-node.sh`
+**and `tools/*.sh`** (the release machinery runs with write access), `semgrep`, a full-history
+`gitleaks` scan, `osv-scanner`, the third-party-notice check, and the version-agreement gate —
+`tools/check-version.sh`, which fails when `VERSION` is malformed, when the generated
+`BuildVersion.swift` does not reproduce from it, when `CHANGELOG.md` has no heading for the
+version, or when a version literal appears anywhere else in `Sources/`.
 
 **`codeql.yml`** runs CodeQL over the Swift sources in **advanced setup**, with a manual build — the
 repository's own `swift build --build-tests -Xswiftc -warnings-as-errors` between `init` and
