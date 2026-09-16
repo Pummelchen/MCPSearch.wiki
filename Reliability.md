@@ -150,6 +150,20 @@ and `warnings` summarises what happened.
 
 ---
 
+## Tuning
+
+The defaults suit a machine on an ordinary connection. Two knobs cover most situations:
+
+```bash
+export SEARCH_REQUEST_TIMEOUT_MS=10000    # ceiling for a single HTTP request
+export SEARCH_MAX_RETRIES=2               # retries per provider, retryable failures only
+export SEARCH_BALANCED_TIMEOUT_MS=15000   # the whole `balanced` search budget
+```
+
+A search does not fail because one provider is slow. The budget ends the search, the results already
+gathered are returned, and the providers that did not answer are named in the response — so a partial
+answer is visibly partial rather than quietly thinner.
+
 ## Observability
 
 `web_search_status` is the operator's view: per-provider status, circuit state, request

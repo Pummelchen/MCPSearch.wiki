@@ -228,6 +228,29 @@ The division of labour is the interesting part:
 | Search providers | Real documents, ranked and fused | Returning nothing |
 | Answer synthesis | Prose grounded in those documents | Abstaining (`INSUFFICIENT`) |
 
+## Choosing providers
+
+Every credential is optional and independent, so a working setup is often one instance plus one API
+key as a second opinion:
+
+```bash
+export SEARXNG_BASE_URL=http://127.0.0.1:8888     # self-hosted, JSON output enabled
+export TAVILY_API_KEY=tvly-...                    # an API provider as the fallback
+export SEARCH_PROVIDER_ORDER=searxng,tavily       # consult them in this order
+export SEARCH_ENABLE_SCRAPERS=false               # keep HTML scraping off
+```
+
+Then ask the server what it actually sees, rather than assuming the environment took effect:
+
+```jsonc
+// web_search_status → providers[]
+// { "name": "searxng",   "state": "ready",    "averageLatencyMs": 210 }
+// { "name": "startpage", "state": "inactive", "note": "Set SEARXNG_BASE_URL to ..." }
+```
+
+Each inactive provider carries a `note` naming what is missing, which is the quickest way to find a
+misspelled variable or a key that was never exported.
+
 ## Research notes
 
 `docs/provider-api-notes.md` in the repository records the API research behind these

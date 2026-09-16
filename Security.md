@@ -154,10 +154,24 @@ decision, not an oversight:
   A proxy that forwards a public name declares it with `--http-allowed-host <host>`; the
   list stays exact-match rather than being disabled.
 
-This is ISSUE-7 on the [Project Tracker](Project-Tracker), kept open as an accepted
-limitation. See **[Compatibility](Compatibility)** for the transport rules.
+This is recorded as an accepted limitation on the [Project Tracker](Project-Tracker#accepted-limitations).
+See **[Compatibility](Compatibility)** for the transport rules.
 
 ---
+
+## Exposing the HTTP transport safely
+
+The transport speaks plain HTTP and does not authenticate. The supported shape is a reverse proxy
+that terminates TLS and does the authentication, with the server itself left on loopback:
+
+```bash
+# The server answers only for the public name; every other Host is refused with 421.
+SwiftWebSearchMCP --transport http --port 8080 --http-allowed-host search.example.com
+```
+
+A wildcard bind logs a warning and answers only for the names it can derive from that bind plus any
+you declare, so an undeclared name cannot reach the server even by accident. Bearer-token auth
+inside the server is deliberately out of scope: a proxy already has to be there for TLS.
 
 ## Outbound behaviour
 

@@ -10,14 +10,14 @@ strictest consumer's validation, because a schema one client rejects can fail an
 request.
 
 > **What is verified, and what is not.** No vendor client has been connected to this
-> server: providing an OpenAI or Anthropic account was declined, so **ISSUE-6 is closed as
-> refused, not pending**, and the table below states *documented* compatibility rather than
-> an observed round trip. What is verified locally is the part that can be: every advertised
+> server — connecting one needs an OpenAI or Anthropic account, which is not available here.
+> So the table below states *documented* compatibility, derived from each vendor's published
+> rules, rather than an observed round trip. What is verified locally is the part that can be: every advertised
 > schema is linted by `SchemaCompatibilityTests` against the strict-mode rules, the HTTP
 > transport is exercised over a real socket (session id, SSE framing, origin, session-less
 > and body-limit refusals) by `HTTPTransportTests` and `mcp_smoke.py --http`, and stdio is
 > driven end-to-end through the real executable. See the
-> [Project Tracker](Project-Tracker#known-limitations).
+> [Project Tracker](Project-Tracker#accepted-limitations).
 
 | Client / API | Transport | Status |
 | --- | --- | --- |

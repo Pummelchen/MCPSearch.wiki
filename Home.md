@@ -15,7 +15,7 @@ clients reliable public-web search and page fetching over stdio.
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 590 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 591 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | License | MIT |
 
 ---
@@ -36,7 +36,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | Open issues, observations, decisions, known limitations |
+| **[Project Tracker](Project-Tracker)** | Open work, and the limitations that are accepted rather than fixed |
 
 ---
 
@@ -116,22 +116,19 @@ what changed in this version.
 
 ---
 
-## Project status
+## Current release
 
-**The pre-production audit is merged into `main`.** [PR #1](https://github.com/Pummelchen/MCPSearch/pull/1)
-was merged on 2026-09-15 as the merge commit `9c3b533` — merged rather than rebased so that every
-audited commit keeps the SHA the ledger, the evidence artifacts and this tracker cite. `main` had
-advanced ten commits since the PR opened (badge refreshes, LICENSE and README changes); the one
-`README.md` conflict was resolved inside the branch (ledger `B125`) before the merge, and the merge
-itself had no conflicts.
+**[`v1.0.1`](https://github.com/Pummelchen/MCPSearch/releases/latest)** is the current release:
+prebuilt **arm64** binaries for Apple silicon (M1 and later, macOS 13 or newer) covering both
+executables, with `SHA256SUMS` beside them. [CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)
+records what changed in each version.
 
-**140 audit tasks are DONE, 0 START, 0 BLOCKED** — including `B122`, the cancellation-contract
-decision the audit had parked as BLOCKED-with-owner.
+What the released build is checked against: **591 tests**, a **0-warning** build under
+`-warnings-as-errors` on Swift 6.4 / Xcode 27, an **80 % coverage floor** on `Sources/`, and a gate
+set of `swift-format`, SwiftLint, `ruff`, `pyright`, `shellcheck`, `semgrep`, a full-history
+`gitleaks` scan and `osv-scanner`.
 
-`main` now carries **591 tests**, every S0/S1/S2/S3 fix, and the gates that go with them: warnings as
-errors, an 80 % coverage floor on `Sources/`, `swift-format`, SwiftLint, `ruff`, `pyright` (strict),
-`shellcheck`, `semgrep`, a full-history `gitleaks` scan and `osv-scanner`. Phase E was run twice from
-fresh clones on hosts that did not develop the changes — `node1` at `891b94f` and `node2` at
-`6e0f70a` — and the second run passed all 18 gates with 0 warnings on Swift 6.4 / Xcode 27,
-590 tests / 6 skipped / 0 failures and `Sources/` line coverage at **91.7 %** against the floor. See
-the [Project Tracker](Project-Tracker) and `AUDIT/evidence/PHASE-E-independent-host.txt`.
+The limitations that remain are **deliberate and documented** in the
+[Project Tracker](Project-Tracker) — each is explained where you meet it rather than left to be
+discovered. If something is broken, open an
+[issue](https://github.com/Pummelchen/MCPSearch/issues).
