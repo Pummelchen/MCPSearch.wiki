@@ -42,6 +42,22 @@ ssh node1@node1.local 'SUDO_PASSWORD=... bash -s' < deploy/provision-node.sh
 The script is idempotent: re-running it converges rather than duplicating. It installs
 Homebrew if absent, Colima, the docker CLI, the instance, and registers start-at-login.
 
+`deploy/install.sh` on a node adopts a working instance instead of installing a second one:
+it probes `127.0.0.1:8888` with a real JSON query first, so an instance that is already
+serving is left alone regardless of how it was started.
+
+**To inspect a node's container, name the context.** On machines that have both Colima and
+Docker Desktop installed, the `docker` CLI can default to the `desktop-linux` context while the
+instance actually runs inside Colima:
+
+```bash
+docker ps                          # empty, and looks like SearXNG is not installed
+docker --context colima ps         # the mcps-searxng container, and its real uptime
+```
+
+This is a reporting problem, not a deployment one — the instance keeps serving on `:8888` — but
+it makes a healthy node look uninstalled. All four nodes run the digest-pinned image.
+
 It also **validates a new image in a canary container** on a spare loopback port before
 touching the running one: only once the canary answers `format=json` is the live container
 replaced, so a bad pull or an incompatible image cannot leave the node serving nothing. It
