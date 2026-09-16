@@ -44,9 +44,11 @@ clients reliable public-web search and page fetching over stdio.
 
 ### Design commitments
 
-1. **API-first.** Supported JSON APIs and self-hosted SearXNG come first. HTML scrapers
-   are opt-in and rate limited, because their markup is not a contract. They are **not**
-   down-weighted during fusion: `scraperWeight` is 1.0 by deliberate design.
+1. **API-first, but nothing is switched off.** Supported JSON APIs and self-hosted SearXNG
+   come first in preference order. HTML scrapers are rate limited, because their markup is not
+   a contract, but they are **enabled by default** along with everything else: a provider that
+   cannot serve a query fails over, so having one on costs a request and never a result. They
+   are **not** down-weighted during fusion: `scraperWeight` is 1.0 by deliberate design.
 2. **One vendor outage never fails a search.** Failures fail over; only a total failure
    is returned as an error.
 3. **Rank fusion, never score comparison.** A Tavily score of 0.87 and an Exa score of

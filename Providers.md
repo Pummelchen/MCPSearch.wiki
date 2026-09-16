@@ -14,9 +14,9 @@ Nine search adapters plus Jina for page extraction. Every credential is optional
 | [Exa](#exa) | neural retrieval | `EXA_API_KEY` | yes | 1.0 |
 | [SearXNG](#searxng) | self-hosted metasearch | `SEARXNG_BASE_URL` | yes | 1.0 |
 | [Open Web Search](#open-web-search) | aggregator | `OPEN_WEB_SEARCH_URL` | yes | 1.0 |
-| [DuckDuckGo](#duckduckgo) | HTML scraper | none | opt-in | 1.0 |
-| [Startpage](#startpage) | HTML scraper | none | opt-in | 1.0 |
-| [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | opt-in | 1.0 |
+| [DuckDuckGo](#duckduckgo) | HTML scraper | none | on by default | 1.0 |
+| [Startpage](#startpage) | HTML scraper | none | on by default | 1.0 |
+| [Parallel Search MCP](#parallel-search-mcp) | upstream MCP service | none | on by default | 1.0 |
 
 All providers contribute to rank fusion with weight 1.0. An aggregator is discounted
 only when it resells an index another provider in the same run already owns — see
@@ -43,7 +43,9 @@ end of this page.
 The default `provider=auto` order is Tavily, Brave, Mojeek, Exa, SearXNG, Open Web
 Search, DuckDuckGo, Startpage, Parallel — configurable via `SEARCH_PROVIDER_ORDER`.
 Selection prefers independent indexes, then other direct providers, then aggregators,
-then opt-in scrapers.
+then the scrapers. **Every provider is enabled by default**, including the ones needing no
+credential; a provider without a credential reports `not_configured` and the rest still serve
+the query.
 
 ---
 
@@ -159,15 +161,15 @@ A best-effort adapter over an undocumented public interface. **Disabled by defau
   the admin console with Override local DNS, because MagicDNS is the resolver on every machine.
   `HTTPClient` names the likely cause in the failure reason (*"…which usually means the name is
   intercepted or blocked on this network"*), because the bare wording reads like a bug here.
-- **Fixing DNS is not enough.** Reaching DuckDuckGo's real address still yields an
-  interactive CAPTCHA — *"Unfortunately, bots use DuckDuckGo too… Select all squares
-  containing a duck"* — returned as HTTP 202 on `html.duckduckgo.com`, `lite.duckduckgo.com`
-  and `duckduckgo.com/html`, with a bot user-agent and a browser one alike, requests spaced
-  15 s apart. `api.duckduckgo.com`, the Instant Answer API, is challenged the same way, and
-  SearXNG's own DuckDuckGo engine reported `unresponsive: duckduckgo` on the same host.
-  From such an egress the provider is unavailable, and **a different egress is the only thing
-  that clears it** — not a different request, and not the DNS fix above, which removes the
-  first fault and leaves this one.
+- **The CAPTCHA is real but transient, and it is easy to mistake for a block.** A burst of
+  probing returned *"Unfortunately, bots use DuckDuckGo too… Select all squares containing a
+  duck"* as HTTP 202 on `html.duckduckgo.com`, `lite.duckduckgo.com` and `duckduckgo.com/html`,
+  with a bot user-agent and a browser one alike, spaced 15 s apart — and `api.duckduckgo.com`
+  answered the same way. **A single polite request afterwards returned HTTP 200 with 12 real
+  results.** So the challenge is a rate/reputation response that clears, not a property of the
+  connection. Rate limiting the provider (1.5 s minimum interval) is the mitigation; hammering
+  it to find out is what provokes it. Treat one challenge as back-pressure, never as proof that
+  the engine is dead.
 
 ## Startpage
 

@@ -85,7 +85,7 @@ summary could not be produced.
 2. **Select.** `ProviderRegistry.select` chooses candidates. An explicit `provider=`
    takes the explicit path and fails loudly if that provider is unusable. Otherwise
    providers are chosen by tier — independent indexes, other direct providers,
-   aggregators, opt-in scrapers — bounded by the mode (1 / 2 / 3).
+   aggregators, then the scrapers — bounded by the mode (1 / 2 / 3).
 3. **Check the cache.** Keyed on query, filters, mode and provider set.
 4. **Fan out concurrently** under one wall-clock budget per mode. Each provider is
    gated first by its circuit breaker, then its rate limiter.

@@ -4,17 +4,33 @@
 
 ## What is deployed
 
-Five SearXNG instances, one per machine, all answering the JSON API. The four cluster
-nodes are reachable over Tailscale; this Mac's instance is loopback-only. Each reads
-Google CSE and Brave without any vendor account.
+Five SearXNG instances, **one per machine, running natively under `launchd`** (label
+`local.mcps.searxng`) — no container runtime is in the path. The cluster nodes serve the
+tailnet, so any machine may use any of them; the laptop binds loopback only. Each answers the
+JSON API and reads its engines without any vendor account.
 
-| Instance | Address | Container |
+| Machine | Address | Runtime |
 | --- | --- | --- |
-| this Mac | `http://127.0.0.1:8888` (loopback only) | `mcps-searxng` |
-| node1 | `http://100.66.125.48:8888` | `mcps-searxng` |
-| node2 | `http://100.97.158.87:8888` | `mcps-searxng` |
-| node3 | `http://100.114.69.128:8888` | `mcps-searxng` |
-| node4 | `http://100.80.144.76:8888` | `mcps-searxng` |
+| node1 *(this Mac)* | `127.0.0.1:8888`, `100.66.125.48:8888` | native `launchd`, bind `0.0.0.0` |
+| node2 | `100.97.158.87:8888` | native `launchd`, bind `0.0.0.0` |
+| node3 | `100.114.69.128:8888` | native `launchd`, bind `0.0.0.0` |
+| node4 | `100.80.144.76:8888` | native `launchd`, bind `0.0.0.0` |
+| MacBook-AB | `127.0.0.1:8888` | native `launchd`, bind `127.0.0.1` |
+
+*This Mac was listed twice before — once as "this Mac" and once as "node1" — which made a
+five-machine fleet look like six.*
+
+Install one with:
+
+```bash
+deploy/install.sh --method native --port 8888 --bind 0.0.0.0   # a cluster node
+deploy/install.sh --method native                              # loopback, for a laptop
+```
+
+The deployment previously ran each instance as a Colima container publishing `0.0.0.0:8888`.
+Native takes the VM out of the path — less memory, no container runtime, and no login-keychain
+dependency during install — while keeping the same listener, so nothing that pointed at a node
+notices.
 
 Point the server at any one of them:
 
