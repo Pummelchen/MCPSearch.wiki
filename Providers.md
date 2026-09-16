@@ -157,8 +157,11 @@ A best-effort adapter over an undocumented public interface. **Disabled by defau
   redirects **UDP/53**, so those queries never reached the resolver they named.
   `dig @1.1.1.1 CH TXT id.server` shows it: `noc-dev` (the ISP's Unbound) over UDP, `cgk01`
   (Cloudflare, Jakarta) over TCP. **TCP/53, DoT and DoH return the real address**, so this is
-  fixable in place — and on a Tailscale network it is one setting, a DoH global nameserver in
-  the admin console with Override local DNS, because MagicDNS is the resolver on every machine.
+  fixable in place, and **it is fixed here**: the tailnet's DNS configuration now carries
+  `https://cloudflare-dns.com/dns-query` as a global nameserver with `useWithExitNode: true` and
+  `overrideLocalDNS: true`, so MagicDNS — the resolver on every machine — reaches DuckDuckGo
+  directly. All five machines return real results. See **[Self-Hosting](Self-Hosting)** for the
+  four details that made it fiddly, including the macOS one that surprised us.
   `HTTPClient` names the likely cause in the failure reason (*"…which usually means the name is
   intercepted or blocked on this network"*), because the bare wording reads like a bug here.
 - **The CAPTCHA is real but transient, and it is easy to mistake for a block.** A burst of

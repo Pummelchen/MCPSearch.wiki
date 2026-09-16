@@ -202,13 +202,38 @@ about the network path:
    dig @1.1.1.1 +tcp duckduckgo.com    # → 20.43.161.105, the real address
    ```
 
-   TCP/53, DoT and DoH all return the true address, so this is fixable without leaving the LAN
-   — and on a Tailscale network it is a single setting. MagicDNS (`100.100.100.100`) is the
-   system resolver on every machine and forwards to the DHCP-provided ISP resolvers, which is
-   why every Mac inherits the block. Set a **DoH global nameserver**
-   (`https://cloudflare-dns.com/dns-query`) on the Tailscale admin console's DNS page and turn
-   on **Override local DNS**; the whole tailnet then resolves over DoH and the redirect never
-   applies.
+   TCP/53, DoT and DoH all return the true address, so this is fixable without leaving the LAN —
+   and on this tailnet it is **fixed**. MagicDNS (`100.100.100.100`) is the system resolver on
+   every machine, so one tailnet-level setting reaches all of them at once. The configuration now
+   carries:
+
+   ```json
+   {
+     "nameservers": [{"address": "https://cloudflare-dns.com/dns-query", "useWithExitNode": true}],
+     "preferences": {"overrideLocalDNS": true, "magicDNS": true}
+   }
+   ```
+
+   Four things made it fiddly, and each is worth knowing before touching tailnet DNS again:
+
+   - **`POST /dns/preferences` replaces the object.** Sending only `overrideLocalDNS` silently
+     turned **MagicDNS off** — the response said so, and it was restored immediately, but it
+     should not be possible to do by accident. Always send `magicDNS` alongside it.
+   - **`GET /dns/preferences` does not report `overrideLocalDNS`.** It echoes only `magicDNS`, so
+     a write that succeeded looks ignored. Read back `/dns/configuration`, which reports the
+     whole thing — that is what finally confirmed the setting had applied.
+   - **`/dns/nameservers` takes flat strings and rejects `useWithExitNode`.** The combined
+     `/dns/configuration` endpoint is the one that accepts `{address, useWithExitNode}`. Without
+     that flag, a device using an **exit node** ignores the tailnet nameserver entirely — which
+     is exactly why one laptop stayed broken after the rest of the fleet was fixed.
+   - **macOS per-service DNS beats MagicDNS**, even with `overrideLocalDNS` set, including on a
+     network service literally named "Tailscale". Clearing each with
+     `networksetup -setdnsservers <service> Empty` was what finally fixed that machine. The
+     signature: `scutil --dns` shows the ISP resolvers while
+     `dig @100.100.100.100 duckduckgo.com` already returns the real address.
+
+   Verified afterwards on all five machines: `duckduckgo.com` resolves to `20.43.161.105`, and a
+   forced `provider=duckduckgo` search returns real results on each.
 2. **SearXNG's DuckDuckGo engine is challenged even from a clean address.** From this
    Mac's German egress — where a plain GET returns results — SearXNG still reports
    `SearxEngineCaptchaException: CAPTCHA (wt-wt)` and `curl_cffi ... SSLError`. Its
