@@ -4,7 +4,50 @@
 
 ---
 
-## Fastest path: use a prebuilt binary
+## Recommended: the installer
+
+```bash
+git clone https://github.com/Pummelchen/MCPSearch && cd MCPSearch
+deploy/install.sh                 # builds from source
+deploy/install.sh --from-release  # or installs the published arm64 binary
+```
+
+**The installer treats a working local SearXNG as mandatory**, and that is deliberate. Every
+vendor provider is optional and metered; a local SearXNG is the only search that can be
+guaranteed present on the machine that runs the server, with no account and no key. An install
+with no provider is a server that starts and then answers every query with *"no search provider
+is configured"*.
+
+So the installer:
+
+1. probes for a working instance on `127.0.0.1:8888`, and adopts it if it finds one;
+2. installs one if it does not — the digest-pinned container when a Docker daemon answers,
+   otherwise natively under `launchd` (no container runtime needed, and nothing that requires a
+   GUI session or an unlocked keychain);
+3. **proves it answers a real query** through the JSON API — not `/healthz`, because an instance
+   without `search.formats: [json]` answers health checks with 200 and returns 403 to the API the
+   server actually uses;
+4. installs the binary, writes `config.env`, and finally starts the server and requires a real
+   `web_search` result.
+
+Any failed gate exits non-zero, so a zero exit means the install searches.
+
+| Task | Command |
+| --- | --- |
+| Install, no container runtime | `deploy/install.sh --method native` |
+| Install the published binary | `deploy/install.sh --from-release` |
+| Use an instance you already run | `deploy/install.sh --searxng-url http://host:8888` |
+| Re-check without changing anything | `deploy/install.sh --verify-only` |
+| See what it would do | `deploy/install.sh --dry-run` |
+
+If a Docker install fails mentioning **credentials or the keychain**, that is Docker Desktop's
+credential store needing an unlocked login keychain, which a non-interactive session (ssh, CI)
+cannot provide — the image is public, so nothing needs credentials. Re-run with
+`--method native`.
+
+`--dry-run` changes nothing: it writes no files, pulls no images and runs no checksum command.
+
+## Manual path: a prebuilt binary
 
 Every [release](https://github.com/Pummelchen/MCPSearch/releases/latest) ships a macOS binary for
 **Apple silicon** (`arm64`, M1 and later) covering both executables, with checksums:
