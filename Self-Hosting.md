@@ -226,14 +226,33 @@ about the network path:
      `/dns/configuration` endpoint is the one that accepts `{address, useWithExitNode}`. Without
      that flag, a device using an **exit node** ignores the tailnet nameserver entirely — which
      is exactly why one laptop stayed broken after the rest of the fleet was fixed.
-   - **macOS per-service DNS beats MagicDNS**, even with `overrideLocalDNS` set, including on a
-     network service literally named "Tailscale". Clearing each with
-     `networksetup -setdnsservers <service> Empty` was what finally fixed that machine. The
-     signature: `scutil --dns` shows the ISP resolvers while
-     `dig @100.100.100.100 duckduckgo.com` already returns the real address.
+   - **macOS per-service DNS coexists with MagicDNS; it does not override it.** An earlier
+     version of this page claimed per-service DNS won, and that clearing it was what fixed a
+     blocked machine. **That was a misattribution, corrected by measurement.** With all eight
+     public resolvers set on every network service, `scutil --dns` still reports
+     `100.100.100.100` as resolver #1 with `8.8.8.8` only as #2, and DuckDuckGo resolves on all
+     five machines. The machine that looked broken was on an exit node and its new DNS
+     configuration had not been applied yet — clearing its per-service DNS coincided with the
+     configuration landing rather than causing it.
 
    Verified afterwards on all five machines: `duckduckgo.com` resolves to `20.43.161.105`, and a
    forced `provider=duckduckgo` search returns real results on each.
+
+   The eight public resolvers are also set **in macOS itself**, on every network service of all
+   five machines, as an addition rather than a replacement:
+
+   ```
+   8.8.8.8  8.8.4.4  1.1.1.1  1.0.0.1
+   2001:4860:4860::8888  2001:4860:4860::8844
+   2606:4700:4700::1111  2606:4700:4700::1001
+   ```
+
+   MagicDNS stays primary, so they act as additional resolvers rather than a substitute. Note
+   that they are only safe here because Tailscale **upgrades public global nameservers to DoH
+   automatically**; queried directly over UDP/53 they return the ISP's block page for
+   `duckduckgo.com`, which is exactly what the tailnet-level DoH entry avoids. `networksetup`
+   refuses services it does not recognise (the virtual "EXO Thunderbolt" entries on node3 and
+   node4), and Tailscale's own network service is deliberately left alone.
 2. **SearXNG's DuckDuckGo engine is challenged even from a clean address.** From this
    Mac's German egress — where a plain GET returns results — SearXNG still reports
    `SearxEngineCaptchaException: CAPTCHA (wt-wt)` and `curl_cffi ... SSLError`. Its
