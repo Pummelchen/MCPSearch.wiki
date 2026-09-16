@@ -209,10 +209,26 @@ about the network path:
 
    ```json
    {
-     "nameservers": [{"address": "https://cloudflare-dns.com/dns-query", "useWithExitNode": true}],
+     "nameservers": [
+       {"address": "https://cloudflare-dns.com/dns-query", "useWithExitNode": true},
+       {"address": "8.8.8.8",  "useWithExitNode": true},
+       {"address": "8.8.4.4",  "useWithExitNode": true},
+       {"address": "1.1.1.1",  "useWithExitNode": true},
+       {"address": "1.0.0.1",  "useWithExitNode": true},
+       {"address": "2001:4860:4860::8888", "useWithExitNode": true},
+       {"address": "2001:4860:4860::8844", "useWithExitNode": true},
+       {"address": "2606:4700:4700::1111", "useWithExitNode": true},
+       {"address": "2606:4700:4700::1001", "useWithExitNode": true}
+     ],
      "preferences": {"overrideLocalDNS": true, "magicDNS": true}
    }
    ```
+
+   Cloudflare and Google are listed as **whole entities** — Tailscale groups a provider's
+   addresses, so `8.8.8.8` alone would bring Google's four. They are additions to the DoH entry
+   rather than a replacement, and all of them are upgraded to DoH by Tailscale, which is what
+   keeps them clear of the UDP/53 redirect. `POST /dns/configuration` replaces the entire object,
+   so the write above always carries the preferences too.
 
    Four things made it fiddly, and each is worth knowing before touching tailnet DNS again:
 
