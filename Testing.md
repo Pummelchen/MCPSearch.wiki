@@ -242,10 +242,17 @@ and on manual dispatch.
 **`static-analysis`:** `swift-format` (`--strict`), SwiftLint (`--strict`), `ruff check` and
 `ruff format --check`, `pyright` (strict, pinned), `shellcheck` over `deploy/provision-node.sh`
 **and `tools/*.sh`** (the release machinery runs with write access), `semgrep`, a full-history
-`gitleaks` scan, `osv-scanner`, the third-party-notice check, and the version-agreement gate —
-`tools/check-version.sh`, which fails when `VERSION` is malformed, when the generated
-`BuildVersion.swift` does not reproduce from it, when `CHANGELOG.md` has no heading for the
+`gitleaks` scan, `osv-scanner`, the third-party-notice check, `scripts/harness_tests.py`, and the
+version-agreement gate — `tools/check-version.sh`, which fails when `VERSION` is malformed, when the
+generated `BuildVersion.swift` does not reproduce from it, when `CHANGELOG.md` has no heading for the
 version, or when a version literal appears anywhere else in `Sources/`.
+
+`harness_tests.py` is where the harnesses no Swift test can reach are driven: `searxng_health.py`
+against a loopback instance, `soak.py`'s arguments, dotenv parser and credential scan, the
+cross-language scrub-list contract, and the two-executable contract above. It also owns `soak.py`'s
+provider-selection and run-verdict assertions, which were inline heredocs in this job — the release
+gate runs this module and does not read CI's steps, so while they lived there the release checked
+less than CI did.
 
 **`codeql.yml`** runs CodeQL over the Swift sources in **advanced setup**, with a manual build — the
 repository's own `swift build --build-tests -Xswiftc -warnings-as-errors` between `init` and
