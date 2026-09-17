@@ -21,7 +21,6 @@ step; the credentials themselves never appear on this page.
 
 | Item | What it needs |
 | --- | --- |
-| **The second half of the "two executables against one stub" contract is unasserted.** The scrub-list half is enforced by `scripts/harness_tests.py` in CI, but running **both the server and the monitor against one stub endpoint** is a different contract and was never asserted | A test that points `SwiftWebSearchMCP` and `mcps-mon` at the same stub and compares what each reports |
 | **Four providers have no credential here** — Brave, Mojeek, Exa and Open Web Search report `not_configured` on all five machines. They are enabled like every other provider and fail over cleanly, so searches succeed; they just never contribute | A key or endpoint each, one at a time: `BRAVE_SEARCH_API_KEY`, `MOJEEK_API_KEY`, `EXA_API_KEY`, `OPEN_WEB_SEARCH_URL`. `mcps-mon` shows the state after each. Measured 2026-09-17: 4 providers ok, 1 failing, 4 without credentials |
 | **One commit is authored `Node1 <node1@Node1.local>`** instead of the project identity | Nothing that should be done: correcting it needs a force-push, which this project does not do. Recorded so a future reader does not read it as a foreign commit |
 

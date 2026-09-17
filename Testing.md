@@ -184,6 +184,30 @@ the child, so it needs no key, spends no credits and makes no external request.
 > Writing it paid for itself: `e` used to hide the engine data but leave the `engines`
 > column header in place, so the table advertised data it was not showing.
 
+## The two-executable contract
+
+```bash
+python3 scripts/dual_client_contract.py "$(swift build -c release --show-bin-path)"
+```
+
+The server and the dashboard read the **same** SearXNG response with two independent parsers —
+`SearXNGProvider` and `NodeProbe` — and nothing compared what they reported. They have disagreed
+before: `NodeProbe` did not map `unresponsive_engines` at all, so the dashboard's unavailable-engine
+column was empty against every live instance while the provider mapped the same key explicitly.
+
+No Swift test can see that: each side's tests pass on their own, because the disagreement exists
+only *between* them. So both binaries are pointed at one stub and each is asked what it sees — the
+engines that did not answer and the reasons they gave, the engine that did answer, and an instance
+that returns nothing, which must read as a failure on both sides and must not be reported as an
+unavailable engine.
+
+Comparing the two answers to each other alone would pass if both drifted the same way, so each is
+compared against the value the stub was told to return. The stub lives in `scripts/searxng_stub.py`,
+shared with `harness_tests.py`.
+
+> Writing it proved it can fail: removing `NodeProbe`'s `unresponsive_engines` mapping — the
+> historical defect — makes it report `timed out waiting for 'unavailable:' to be drawn` and exit 1.
+
 ---
 
 ## CI
@@ -209,8 +233,11 @@ and on manual dispatch.
    pseudo-terminal: keys, colour, cursor control, and that quitting (or an external
    `SIGINT`/`SIGTERM`) leaves the line discipline canonical and echoing again; it also feeds
    a SearXNG-shaped instance escape sequences in an engine name and asserts none reach the tty
-7. `swift test` **again with provider credentials present**, proving hermeticity
-8. a coverage floor on `Sources/` (80 %) and, before it, a lockfile-drift check
+7. `python3 scripts/dual_client_contract.py` — points both executables at one stub and compares
+   what each reports about it: the engines that failed, the reasons they gave, and the engine that
+   answered
+8. `swift test` **again with provider credentials present**, proving hermeticity
+9. a coverage floor on `Sources/` (80 %) and, before it, a lockfile-drift check
 
 **`static-analysis`:** `swift-format` (`--strict`), SwiftLint (`--strict`), `ruff check` and
 `ruff format --check`, `pyright` (strict, pinned), `shellcheck` over `deploy/provision-node.sh`
