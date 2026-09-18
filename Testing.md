@@ -114,8 +114,9 @@ DuckDuckGo, Startpage, Open Web Search and Parallel Search MCP; the Jina Reader 
 fallback is covered separately in `FetchFallbackTests`. The only remaining gap is **live**
 coverage: `LiveProviderTests` still exercises Tavily alone, because it is the only key
 available, so the others are verified against stubs and the API notes rather than live.
-That gap is a consequence of the missing credentials tracked as **T1** on the
-[Project Tracker](Project-Tracker), not a separate shortcoming.
+That gap follows from the credentials being optional and mostly absent here, which is by design rather
+than a shortcoming — a provider without a key reports `not_configured` and the others still serve the
+query.
 
 ---
 
