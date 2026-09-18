@@ -64,14 +64,14 @@ CI runs the whole suite a second time with credentials present for the same reas
 
 | File | Covers |
 | --- | --- |
-| `CoreUnitTests` | URL canonicalization, configuration parsing, durations, logging |
-| `FusionAndReliabilityTests` | RRF fusion, deduplication, diversity capping, per-result engine attribution, circuit breaker, rate limiter, cache |
+| `URLCanonicalizerTests`, `ConfigurationTests`, `ProviderEnablementTests`, `DurationTests`, `LoggingTests` | URL canonicalization, configuration parsing and provider enablement, durations, logging |
+| `RankFusionTests`, `CircuitBreakerTests`, `RateLimiterTests`, `SearchCacheTests`, `ProviderHealthTests` | RRF fusion, deduplication, diversity capping, per-result engine attribution, circuit breaker, rate limiter, cache |
 | `URLPolicyTests` | SSRF: schemes, loopback/private/metadata literals, embedded-IPv4 unwrapping, DNS resolution, IP classification |
 | `HTMLExtractorTests` | Readable-text extraction, boilerplate removal, scraper parsing, challenge detection |
 | `FetchBehaviorTests` | `web_open`'s direct fetch path against a real socket: non-2xx is `fetchFailed` (not a provider network failure), a missing page keeps its own error, a success yields readable text, and a body already opening with the title is detected |
 | `FetchFallbackTests` | The fetch fallback chain above it: thin native text triggers the Jina Reader, the flag disables it, a blocked URL is never laundered through the reader, and the reader's own 429 / 401 / 403 / empty-body cases (11 tests) |
-| `MarkupDepthTests` | The nesting bound above the parser, plus an **opt-in** run over real fetched pages (`MARKUP_DEPTH_CORPUS=<dir>`, skipped by default so the suite stays hermetic) that asserts the model never reads shallower than the parser — it found two bypass-direction defects that the hand-written cases could not. Otherwise: the depth model against the tree `SwiftSoup` actually builds (`MarkupDepthTests` asserts equality, not just a lower bound, so the model cannot drift upward into a false rejection), the `<div></p>` bypass, stray and optional end tags, table structure including nested tables, raw-text elements, and quoted attributes |
-| `HTTPClientTests` | Retry, `Retry-After`, idempotency, size limits, cancellation, Latin-1 fallback |
+| `MarkupDepthTests` (`+Scanning`) | The nesting bound above the parser, plus an **opt-in** run over real fetched pages (`MARKUP_DEPTH_CORPUS=<dir>`, skipped by default so the suite stays hermetic) that asserts the model never reads shallower than the parser — it found two bypass-direction defects that the hand-written cases could not. Otherwise: the depth model against the tree `SwiftSoup` actually builds (`MarkupDepthTests` asserts equality, not just a lower bound, so the model cannot drift upward into a false rejection), the `<div></p>` bypass, stray and optional end tags, table structure including nested tables, raw-text elements, and quoted attributes |
+| `HTTPClientTests` (with `LoopbackServer`) | Retry, `Retry-After`, idempotency, size limits, cancellation, decoding by the declared charset rather than assuming UTF-8 |
 | `HTTPTransportTests` | Drives the built executable on an ephemeral loopback port (7 tests) because `HTTPMCPHost` is internal to the executable target: `/health` body, `initialize` session, `tools/list` over SSE, missing-session and cross-origin refusals, oversized-body framing, unknown paths |
 | `ProviderContractTests` | Per-adapter contract and the **shared** failure taxonomy, now applied to every adapter rather than Tavily alone (27 → 51 tests) |
 | `AnswerSynthesizerTests` | Grounding rules, citation validation and renumbering, refusal handling, thinking-mode request shape, credential placement |
@@ -81,9 +81,15 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `TransportConfigurationTests` | CLI flag parsing, defaults and rejection of bad arguments, the transport-flag conflict |
 | `ErrorReportingTests` | Error attribution, explicit-provider fallback, post-error liveness, curated transport text that never echoes a request URL |
 | `ProbeTests` | `NodeProbe` (up/degraded/down, engine reporting, `unresponsive_engines`) and `ProviderProbe` (success, taxonomy, setup hints, cancellation) — 15 tests |
-| `MonitorTests` | Terminal layout, renderer output, model accumulation, probe-query rotation |
+| `TerminalLayoutTests`, `RendererTests`, `MonitorModelTests`, `ProbeQueriesTests` | Terminal layout, renderer output, model accumulation, probe-query rotation |
 | `MonitorOptionsTests` | `mcps-mon` CLI parsing, the probe interval floor and its explicit override |
 | `LiveProviderTests` | **Opt-in.** Real API calls; skipped unless `SEARCH_LIVE_TESTS` is set and a usable key exists |
+| `TestSupport`, `TestDoubles`, `LoopbackServer` | Not tests: the harness. A process runner for the built executables, mock collaborators, and a loopback HTTP server the fetch tests drive. |
+
+Where a class grew past a comfortable size it is split into a base file plus one `+Topic` extension per
+concern — `HTTPTransportTests+Session`, `StdioServerTests+Arguments`, `ProviderContractTests+Scrapers` and
+so on. XCTest discovers tests in extensions the same way it does in the class, so the split is invisible
+to the suite: the count is the same either way.
 
 ---
 
