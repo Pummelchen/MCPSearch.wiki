@@ -15,6 +15,7 @@ server's only path from untrusted input to the network, and therefore an SSRF bo
 | Obfuscated encodings | `http://2130706433/`, `http://0x7f000001/`, `http://127.1/`, `http://[::ffff:127.0.0.1]/` |
 | DNS pointing at internal space | a public-looking name resolving to `10.0.0.5` |
 | Redirect-based bypass | a public URL redirecting to a metadata address |
+| A page that exhausts the stack | markup nested 100 000 deep, in under a megabyte |
 | Credential leakage into logs | API keys inside query strings |
 
 ---
@@ -61,16 +62,61 @@ the policy.
 A deliberate denial is never retried through the Jina Reader fallback, which would
 otherwise route around the policy entirely.
 
-### Accepted limitation: the connection is not pinned to the validated address
+### The connection is checked, not pinned
 
 Validation and connection are two separate DNS lookups. `URLSession` resolves the host
 again when it connects, so a name whose answer changes between the policy check and the
-connect — a **DNS-rebinding** attack — can still land on a private address. Closing the
-window would require binding the validated address to the connection, which `URLSession`
-does not expose and which would also break TLS certificate validation for the original
-hostname. The window is **one DNS TTL**, and every redirect hop is re-validated, so a
-redirect cannot walk past the policy. This is recorded as an accepted limitation on the
-[Project Tracker](Project-Tracker), not left implicit.
+connect — a **DNS-rebinding** attack — can land on a private address. `URLSession` exposes
+no way to pin the address it connects to, and pinning would also break TLS certificate
+validation for the original hostname.
+
+The connection is therefore **checked after the fact**. The fetch attaches a
+`URLSessionTaskDelegate` to the size-capped read and reads back
+`URLSessionTaskMetrics.remoteAddress` — for every hop, since every redirect hop is
+re-validated — and refuses the response body unless the address the connection actually
+used was one the policy resolved for that host.
+
+- The peer is compared as an **address**, not as a string, so `::1` and
+  `0:0:0:0:0:0:0:1` are the same peer. A peer that will not parse counts as unvalidated.
+- It is **detection, not prevention**. The connection is still made; because `web_open`
+  issues `GET` only, the side effects a blind request can cause are limited, and the
+  attacker does not receive the response body.
+- The check runs exactly where the policy resolved addresses. With
+  `SEARCH_ALLOW_PRIVATE_NETWORK`, an IP literal, or a name that did not resolve there is
+  nothing to compare against and the connection is not checked — the policy has already
+  allowed it. Two cases fail closed: a peer outside the validated set, and a connection the
+  task reported no address for, because an unverified connection is what the check is for.
+
+An earlier version of this page recorded the missing pin as an **accepted limitation**. The
+transport limitation is real and remains — what changed is that it no longer decides whether
+the attacker gets the content.
+
+---
+
+## A page cannot exhaust the stack
+
+Markup nesting is a denial-of-service vector independent of SSRF, and it is cheap to build:
+`<div></p>` repeated nests far deeper than it looks. `MarkupDepth` measures the nesting of a
+fetched document **on the raw bytes, before it is parsed**, and refuses anything past
+`maximumNesting` (512).
+
+- **It models real parser behaviour rather than counting brackets.** It keeps a stack of
+  open element names and applies HTML's implied end tags: the block set closes an open
+  `<p>`, `li`/`dt`/`dd`/`option`/`optgroup` close their own kinds, a heading closes a
+  heading, `<a>` closes `<a>`, table structure closes within the innermost table, and a
+  `<tr>` with no open section gets the parser's implicit `<tbody>`.
+- **It errs toward refusing.** A closing tag that matches nothing open closes nothing,
+  exactly as a parser treats it, so it cannot be used to hide depth. Where the model cannot
+  represent a name exactly it over-counts, and over-counting refuses a page rather than
+  letting a deep one through.
+- **It is a sound upper bound**, which is the property that matters: the measure is never
+  below the depth of the tree that is actually built. It is compared against the real tree
+  `SwiftSoup` produces and is exact on 24 of 25 representative constructs.
+
+The limit admits about 514 tree levels once the parser's implicit `html`/`body` pair is
+counted, against a measured failure threshold near 20 000 — roughly a 39× margin. The
+extraction walk is iterative as well, so the bound is not the only thing standing between a
+fetched page and the stack.
 
 ---
 

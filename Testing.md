@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 590 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 623 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
 | Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |
@@ -70,6 +70,7 @@ CI runs the whole suite a second time with credentials present for the same reas
 | `HTMLExtractorTests` | Readable-text extraction, boilerplate removal, scraper parsing, challenge detection |
 | `FetchBehaviorTests` | `web_open`'s direct fetch path against a real socket: non-2xx is `fetchFailed` (not a provider network failure), a missing page keeps its own error, a success yields readable text, and a body already opening with the title is detected |
 | `FetchFallbackTests` | The fetch fallback chain above it: thin native text triggers the Jina Reader, the flag disables it, a blocked URL is never laundered through the reader, and the reader's own 429 / 401 / 403 / empty-body cases (11 tests) |
+| `MarkupDepthTests` | The nesting bound above the parser: the depth model against the tree `SwiftSoup` actually builds (`MarkupDepthTests` asserts equality, not just a lower bound, so the model cannot drift upward into a false rejection), the `<div></p>` bypass, stray and optional end tags, table structure including nested tables, raw-text elements, and quoted attributes |
 | `HTTPClientTests` | Retry, `Retry-After`, idempotency, size limits, cancellation, Latin-1 fallback |
 | `HTTPTransportTests` | Drives the built executable on an ephemeral loopback port (7 tests) because `HTTPMCPHost` is internal to the executable target: `/health` body, `initialize` session, `tools/list` over SSE, missing-session and cross-origin refusals, oversized-body framing, unknown paths |
 | `ProviderContractTests` | Per-adapter contract and the **shared** failure taxonomy, now applied to every adapter rather than Tavily alone (27 → 51 tests) |

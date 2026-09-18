@@ -35,7 +35,7 @@ None of them is expected to change without the deployment shape changing first.
 | --- | --- | --- |
 | **The HTTP transport has no authentication and no TLS** | Loopback is the default bind, and the supported exposed deployment is behind a TLS-terminating reverse proxy, which can authenticate too. Bearer-token auth inside the server is deliberately out of scope | [Security](Security), [Installation](Installation) |
 | **CI depends on macOS runner availability** | Runs can queue for 15+ minutes and be superseded by the `cancel-in-progress` group. This is capacity, not code: *"the check did not run"* is not *"the check failed"* | [Testing](Testing) |
-| **The DNS-rebinding window is one TTL** | Every redirect hop is re-validated and each fetch re-resolves, which bounds the window but does not close it — closing it needs connection pinning the transport does not expose | [Security](Security) |
+| **A rebinding connection is still made** | The address the connection used is read back from the task metrics and a response from a peer the policy did not validate is refused, so the attacker does not receive the body — but `URLSession` exposes no pinning, so the connection itself is not prevented. `web_open` is `GET` only, which limits what a blind request can cause | [Security](Security) |
 | **No JavaScript execution** | `web_open` returns the server-rendered text of a page. A page that needs JavaScript to show its content will yield little | [Tools Reference](Tools-Reference) |
 | **Startpage is unusable** | Its Anubis proof-of-work blocks automated clients by design. It stays listed and **enabled** rather than silently removed: trying costs one request, it fails over, and the day it answers we find out | [Providers](Providers) |
 
