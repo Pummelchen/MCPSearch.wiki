@@ -291,17 +291,6 @@ race against a timeout (so an unclamped delay fails instead of hanging the run) 
 bound that proves the delay happened. Upper bounds, where they exist at all, are loose enough to
 survive a loaded CI runner and only catch a control that never fires.
 
-## What CI has caught
-
-Automation is not ceremony here: it found three defects that local builds had hidden.
-
-1. `macos-14` ships Swift 5.10, which cannot parse the manifest.
-2. `Package.swift` declared a resource bundle for a directory git does not track, so a
-   **clean checkout failed to build** while local builds passed.
-3. A trailing-`defer` warning that only a from-scratch build surfaced.
-
----
-
 ## Live provider tests
 
 ```bash

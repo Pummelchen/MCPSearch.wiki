@@ -116,6 +116,55 @@ That is the whole setup — stdout carries protocol framing only, diagnostics go
 transport, and **[CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)** for
 what changed in this version.
 
+### What happens when you ask something
+
+You do not call these tools yourself — your client's model does, when a question needs the web. This is
+what that looks like, so the shapes are recognisable when you see them.
+
+**A search.** Ask your client *"what's new in Swift concurrency?"* and it calls:
+
+```json
+{"name":"web_search","arguments":{"query":"what's new in Swift concurrency","mode":"balanced"}}
+```
+
+Back come ranked results — URL, title, snippet, and **which engine produced each one**, so a
+single-source answer is visible as such rather than looking like a consensus. `mode` trades latency for
+breadth: `fast`, `balanced` or `thorough`.
+
+**Opening a page** when a snippet is not enough. The model can read the page instead:
+
+```json
+{"name":"web_open","arguments":{"url":"https://www.swift.org/"}}
+```
+
+You get the page's readable text: scripts, styles, navigation and footers removed, `<main>` and
+`<article>` preferred. The body is capped during transfer rather than after it, and any URL that is not
+public `http`/`https` is refused before a connection is made.
+
+**A grounded answer** rather than a list, when the question wants an explanation:
+
+```json
+{"name":"web_answer","arguments":{"query":"why did Unix lose the top 500 list","mode":"balanced"}}
+```
+
+`web_answer` searches first, then answers **only** from what it found, citing the sources it used. It
+**abstains** instead of inventing an explanation the results do not contain. It needs
+`DEEPSEEK_API_KEY` — without one the tool reports that it is not configured rather than answering from
+nowhere.
+
+**Checking what is working**, when a search comes back thin:
+
+```json
+{"name":"web_search_status","arguments":{}}
+```
+
+Every provider is reported as `ready`, `not_configured`, `disabled` or `circuit_open`, which is how
+*"no results"* is told apart from *"no provider"*. Nothing has to be configured for the server to start;
+it says what is missing.
+
+Every argument, every response field and the error taxonomy are in
+**[Tools Reference](Tools-Reference)**.
+
 ---
 
 ## Current release
@@ -125,7 +174,7 @@ prebuilt **arm64** binaries for Apple silicon (M1 and later, macOS 13 or newer) 
 executables, with `SHA256SUMS` beside them. [CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)
 records what changed in each version.
 
-What the **source on `main`** is checked against: **624 tests**, a **0-warning** build under
+What the **source on `main`** is checked against: **627 tests**, a **0-warning** build under
 `-warnings-as-errors` on Swift 6.4 / Xcode 27, an **80 % coverage floor** on `Sources/`, and a gate
 set of `swift-format`, SwiftLint, `ruff`, `pyright`, `shellcheck`, `semgrep`, a full-history
 `gitleaks` scan and `osv-scanner`. The suite grows between releases, so that count describes `main`
