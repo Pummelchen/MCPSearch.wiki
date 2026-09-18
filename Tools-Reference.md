@@ -123,6 +123,11 @@ Fetch one public URL and return readable text.
    non-policy reason, the **Jina Reader** fallback renders the page remotely.
 3. If both fail, the original fetch error is reported — not a generic message.
 
+**There is no JavaScript execution.** Extraction sees the server-rendered HTML, and the Jina Reader
+fallback renders remotely, but a page whose content appears only after client-side scripting will yield
+little or nothing. This is a deliberate boundary, not a gap: running a browser here would mean executing
+untrusted script inside the server.
+
 The response records `final_url` (after redirects), `status`, `content_type`, `title`,
 `extraction_method` (`raw_text`, `html_extraction`, `jina_reader`), `truncated`,
 `text_characters` and `warnings`.

@@ -114,7 +114,8 @@ DuckDuckGo, Startpage, Open Web Search and Parallel Search MCP; the Jina Reader 
 fallback is covered separately in `FetchFallbackTests`. The only remaining gap is **live**
 coverage: `LiveProviderTests` still exercises Tavily alone, because it is the only key
 available, so the others are verified against stubs and the API notes rather than live.
-That gap is recorded under Known limitations on the [Project Tracker](Project-Tracker).
+That gap is a consequence of the missing credentials tracked as **T1** on the
+[Project Tracker](Project-Tracker), not a separate shortcoming.
 
 ---
 
@@ -269,6 +270,14 @@ pinned by commit SHA and the SwiftPM dependency graph is cached in `ci.yml`, so 
 and fits the runner budget. The end-to-end harnesses **fail** rather than skip when the
 server binary is missing, so a green run cannot mean the smoke tests never ran.
 
+### What CI cannot promise
+
+GitHub's macOS runners are shared capacity, so a run can **queue for fifteen minutes or more**, and the
+workflow's `cancel-in-progress` group supersedes an in-flight run when a newer commit arrives. *"The
+check did not run"* is therefore not *"the check failed"*, and a superseded run is not evidence about
+the commit in either direction. The jobs are deterministic once they start, which is what the pinned
+toolchain, the pinned Action SHAs and the cached dependency graph are for.
+
 ---
 
 ## How the tests handle time
@@ -347,13 +356,13 @@ health. It exists because quota and rate-limit behaviour only appears over a sus
 run: a single-query test cannot show that an anonymous tier allows exactly 20 calls, or
 that a scraper's throttle turns into one error per query once it is exhausted.
 
-It is opt-in, spends real credits, and is not part of CI. The measured limits are
-recorded on the [Project Tracker](Project-Tracker).
+It is opt-in, spends real credits, and is not part of CI. Its findings belong in the provider notes
+rather than on the tracker, which lists work still to be done.
 
 ## Not covered here
 
 Live provider behaviour is non-deterministic and free tiers are metered. A *scheduled*
-live smoke test on CI is still open work on the [Project Tracker](Project-Tracker).
+live smoke test on CI is open work, tracked as **T5** on the [Project Tracker](Project-Tracker).
 
 ---
 

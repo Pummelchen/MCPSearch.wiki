@@ -200,8 +200,8 @@ decision, not an oversight:
   A proxy that forwards a public name declares it with `--http-allowed-host <host>`; the
   list stays exact-match rather than being disabled.
 
-This is recorded as an accepted limitation on the [Project Tracker](Project-Tracker#accepted-limitations).
-See **[Compatibility](Compatibility)** for the transport rules.
+This is a deliberate trade-off rather than an oversight: a name is declared, the allow-list is never
+disabled wholesale. See **[Compatibility](Compatibility)** for the transport rules.
 
 ---
 

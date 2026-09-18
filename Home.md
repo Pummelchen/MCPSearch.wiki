@@ -36,7 +36,7 @@ clients reliable public-web search and page fetching over stdio.
 | **[Security](Security)** | The SSRF boundary, secrets handling, outbound behaviour |
 | **[Testing](Testing)** | Test suite layout, hermeticity, CI |
 | **[Troubleshooting](Troubleshooting)** | Symptom → cause → fix |
-| **[Project Tracker](Project-Tracker)** | Open work, and the limitations that are accepted rather than fixed |
+| **[Project Tracker](Project-Tracker)** | Open work only, numbered, and what each entry needs |
 
 ---
 
@@ -130,7 +130,8 @@ What the released build is checked against: **623 tests**, a **0-warning** build
 set of `swift-format`, SwiftLint, `ruff`, `pyright`, `shellcheck`, `semgrep`, a full-history
 `gitleaks` scan and `osv-scanner`.
 
-The limitations that remain are **deliberate and documented** in the
-[Project Tracker](Project-Tracker) — each is explained where you meet it rather than left to be
-discovered. If something is broken, open an
+The limitations that remain are **deliberate and documented** — each is explained on the page where
+you meet it, under [Security](Security), [Testing](Testing) or [Compatibility](Compatibility), rather
+than collected into a list somewhere else. Open work is numbered on the
+[Project Tracker](Project-Tracker). If something is broken, open an
 [issue](https://github.com/Pummelchen/MCPSearch/issues).

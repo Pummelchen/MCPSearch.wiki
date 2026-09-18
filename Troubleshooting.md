@@ -188,7 +188,7 @@ disconnect, so a reply still in flight cannot be written.
 
 Compliant clients keep stdin open until every response has been read, which is what the
 stdio transport contract requires. `scripts/mcp_smoke.py` demonstrates the correct
-pattern. Recorded as a known limitation on the [Project Tracker](Project-Tracker).
+pattern. This is a property of the transport rather than a defect in it.
 
 ### Garbage appears in the client after connecting
 

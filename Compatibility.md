@@ -17,7 +17,7 @@ request.
 > transport is exercised over a real socket (session id, SSE framing, origin, session-less
 > and body-limit refusals) by `HTTPTransportTests` and `mcp_smoke.py --http`, and stdio is
 > driven end-to-end through the real executable. See the
-> [Project Tracker](Project-Tracker#accepted-limitations).
+> [Testing](Testing).
 
 | Client / API | Transport | Status |
 | --- | --- | --- |
