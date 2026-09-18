@@ -109,14 +109,23 @@ fetched document **on the raw bytes, before it is parsed**, and refuses anything
   exactly as a parser treats it, so it cannot be used to hide depth. Where the model cannot
   represent a name exactly it over-counts, and over-counting refuses a page rather than
   letting a deep one through.
-- **It is a sound upper bound**, which is the property that matters: the measure is never
-  below the depth of the tree that is actually built. It is compared against the real tree
-  `SwiftSoup` produces and is exact on 24 of 25 representative constructs.
+- **It is a sound upper bound**, which is the property that matters: the measure is never below the
+  depth of the tree that is actually built. That is checked two ways — 37 constructs in the suite, and
+  an opt-in run against **real fetched pages**. The first version of this model failed the second
+  check: it read *shallower* than the parser on **18 of 37 real pages**, which is the direction that
+  lets a crash through. Two defects, both invisible to the hand-written cases: the implied-end-tag
+  walks crossed their own scope, so a list item closed through the enclosing list; and void and
+  self-closing elements — `<br>`, `<img>`, `<circle/>` — were never counted as a level at all. Both
+  are fixed, and the real pages now come out **34 exact, 3 over, 0 under**.
 
-The limit admits about 514 tree levels once the parser's implicit `html`/`body` pair is
-counted, against a measured failure threshold near 20 000 — roughly a 39× margin. The
-extraction walk is iterative as well, so the bound is not the only thing standing between a
-fetched page and the stack.
+The limit admits about 514 tree levels once the parser's implicit `html`/`body` pair is counted,
+against a measured failure threshold near 20 000 — roughly a 39× margin. The extraction walk is
+iterative as well, so the bound is not the only thing standing between a fetched page and the stack.
+
+The real-page comparison is opt-in, `MARKUP_DEPTH_CORPUS=<dir>` pointing at a directory of saved
+`.html` files, so the default suite stays hermetic — the same arrangement as the live provider tests.
+The three pages that still over-count do so by 14, 2 and 1 levels, which is the safe direction and is
+nowhere near 512.
 
 ---
 
