@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 624 (7 skipped by default: the 6 opt-in live tests, which need `SEARCH_LIVE_TESTS` and a usable key, and the nesting guard's real-page run, which needs `MARKUP_DEPTH_CORPUS`) |
+| Tests | 627 (7 skipped by default: the 6 opt-in live tests, which need `SEARCH_LIVE_TESTS` and a usable key, and the nesting guard's real-page run, which needs `MARKUP_DEPTH_CORPUS`) |
 | Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |
@@ -361,8 +361,11 @@ rather than on the tracker, which lists work still to be done.
 
 ## Not covered here
 
-Live provider behaviour is non-deterministic and free tiers are metered. A *scheduled*
-live smoke test on CI is open work, tracked as **T5** on the [Project Tracker](Project-Tracker).
+Live provider behaviour is non-deterministic and free tiers are metered, and there is deliberately
+**no scheduled live smoke test on CI**. Such a job needs repository secrets; none are configured, and a
+job that referenced missing secrets would either fail on every schedule or silently no-op — a failing
+scheduled job is worse than an honest absence. `.github/workflows/ci.yml` carries that decision at the
+top of the file along with its own condition: add the job once the secrets actually exist.
 
 ---
 

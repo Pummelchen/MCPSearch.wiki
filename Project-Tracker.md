@@ -21,8 +21,4 @@ For anything not listed here, open an issue at <https://github.com/Pummelchen/MC
 
 ## Open
 
-| # | Task | What it needs |
-| --- | --- | --- |
-| **T4** | **The rebinding refusal is not exercised end to end.** The check that refuses a response from a peer the policy did not validate is covered through the decision it delegates to, but no test drives the refusal itself | Arranging it needs a resolver that answers differently for the policy lookup and for the connection — the attack itself. Either a stub resolver, or a written record of why no test can express it. Raised as a residual of `A0017` in the [audit ledger](https://github.com/Pummelchen/MCPSearch/blob/main/AUDIT/ledger.md) |
-| **T5** | **No scheduled live smoke test on CI.** Live provider behaviour is non-deterministic and free tiers are metered, so it is excluded from CI, and nothing watches for a provider going dark between releases | A scheduled job that spends a bounded number of real credits and **reports** rather than blocks, or a written decision that the opt-in `LiveProviderTests` run is sufficient. Named as open work in [Testing](Testing) |
-| **T6** | **Both security fixes are on `main` and in no release.** `v1.2.0` has the nesting guard with the older, unsound model and **no** address check, so a deployment on the released binary is exposed to both — and the wiki now documents behaviour that binary does not have | Cut a release: bump `VERSION`, run `tools/sync-version.sh`, take the `## [Unreleased]` section of [CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md) into a versioned one with `docs/release-notes-vX.Y.Z.md`, then tag and `tools/release.sh --publish`. `RELEASE.md` is the standard |
+**Nothing.** Every entry has been closed and deleted.
