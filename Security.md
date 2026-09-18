@@ -91,6 +91,9 @@ An earlier version of this page recorded the missing pin as an **accepted limita
 transport limitation is real and remains — what changed is that it no longer decides whether
 the attacker gets the content.
 
+**This is not in any release.** It landed on `main` after `v1.2.0`, so a deployment running the
+released binary has no address check at all and the rebinding window is unmitigated there.
+
 ---
 
 ## A page cannot exhaust the stack
@@ -126,6 +129,10 @@ The real-page comparison is opt-in, `MARKUP_DEPTH_CORPUS=<dir>` pointing at a di
 `.html` files, so the default suite stays hermetic — the same arrangement as the live provider tests.
 The three pages that still over-count do so by 14, 2 and 1 levels, which is the safe direction and is
 nowhere near 512.
+
+**Partly released.** The bound itself shipped in `v1.2.0`; the scope and void-element defects described
+above were found and fixed afterwards, on `main`. A deployment on the released binary has the older
+model, which read shallower than the parser on 18 of those 37 pages.
 
 ---
 

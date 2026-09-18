@@ -10,7 +10,7 @@ swift test
 
 | Property | Value |
 | --- | --- |
-| Tests | 623 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 624 (7 skipped by default: the 6 opt-in live tests, which need `SEARCH_LIVE_TESTS` and a usable key, and the nesting guard's real-page run, which needs `MARKUP_DEPTH_CORPUS`) |
 | Runtime | seconds; the default suite makes no external network calls |
 | External network | **not required** for the default suite |
 | Warnings | none, from a clean build |

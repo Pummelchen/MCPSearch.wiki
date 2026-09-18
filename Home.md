@@ -15,7 +15,7 @@ clients reliable public-web search and page fetching over stdio.
 | SDK | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) 0.12.1 |
 | Search adapters | 9 search adapters; Jina is used only for page extraction, never search |
 | Answer synthesis | Optional, grounded in fetched results (`deepseek-flash`) |
-| Tests | 623 (6 of them opt-in live tests, skipped without `SEARCH_LIVE_TESTS` and a usable key) |
+| Tests | 624 (7 skipped by default: the 6 opt-in live tests, which need `SEARCH_LIVE_TESTS` and a usable key, and the nesting guard's real-page run, which needs `MARKUP_DEPTH_CORPUS`) |
 | License | MIT |
 
 ---
@@ -125,10 +125,12 @@ prebuilt **arm64** binaries for Apple silicon (M1 and later, macOS 13 or newer) 
 executables, with `SHA256SUMS` beside them. [CHANGELOG.md](https://github.com/Pummelchen/MCPSearch/blob/main/CHANGELOG.md)
 records what changed in each version.
 
-What the released build is checked against: **623 tests**, a **0-warning** build under
+What the **source on `main`** is checked against: **624 tests**, a **0-warning** build under
 `-warnings-as-errors` on Swift 6.4 / Xcode 27, an **80 % coverage floor** on `Sources/`, and a gate
 set of `swift-format`, SwiftLint, `ruff`, `pyright`, `shellcheck`, `semgrep`, a full-history
-`gitleaks` scan and `osv-scanner`.
+`gitleaks` scan and `osv-scanner`. The suite grows between releases, so that count describes `main`
+rather than the binary `v1.2.0` shipped — and `main` currently carries two security fixes that no
+release does. See the [Project Tracker](Project-Tracker).
 
 The limitations that remain are **deliberate and documented** — each is explained on the page where
 you meet it, under [Security](Security), [Testing](Testing) or [Compatibility](Compatibility), rather
