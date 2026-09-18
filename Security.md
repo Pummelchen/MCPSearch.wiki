@@ -87,9 +87,9 @@ used was one the policy resolved for that host.
   allowed it. Two cases fail closed: a peer outside the validated set, and a connection the
   task reported no address for, because an unverified connection is what the check is for.
 
-An earlier version of this page recorded the missing pin as an **accepted limitation**. The
-transport limitation is real and remains — what changed is that it no longer decides whether
-the attacker gets the content.
+The transport limitation is real and remains: `URLSession` exposes no pinning, so the connection is
+still made. What the check changes is that the connection no longer decides whether the attacker gets
+the content.
 
 **Released in `v1.3.0`.** It landed after `v1.2.0`, so a deployment on an older binary has no address
 check at all and the rebinding window is unmitigated there.

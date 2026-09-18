@@ -190,8 +190,8 @@ keys, and asserts on the frames and escape sequences that come back:
 It is hermetic: the stub is served on loopback and every provider variable is scrubbed from
 the child, so it needs no key, spends no credits and makes no external request.
 
-> Writing it paid for itself: `e` used to hide the engine data but leave the `engines`
-> column header in place, so the table advertised data it was not showing.
+> This harness exists to catch exactly that class of defect: a key that appears to toggle a column
+> while leaving its header advertising data the table is not showing.
 
 ## The two-executable contract
 

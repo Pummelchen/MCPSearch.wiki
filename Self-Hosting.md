@@ -27,10 +27,9 @@ deploy/install.sh --method native --port 8888 --bind 0.0.0.0   # a cluster node
 deploy/install.sh --method native                              # loopback, for a laptop
 ```
 
-The deployment previously ran each instance as a Colima container publishing `0.0.0.0:8888`.
+Each instance runs **natively** under `launchd`, on the same listener the container path publishes.
 Native takes the VM out of the path — less memory, no container runtime, and no login-keychain
-dependency during install — while keeping the same listener, so nothing that pointed at a node
-notices.
+dependency during install — so nothing that points at a node notices a difference.
 
 Point the server at any one of them:
 
@@ -57,9 +56,7 @@ ssh node1@node1.local 'SUDO_PASSWORD=... bash -s' < deploy/provision-node.sh
 The script is idempotent: re-running converges rather than duplicating. It is deliberately thin —
 sudo, Homebrew, `git`, and a Python the native build accepts — and then it fetches the repository
 and runs `deploy/install.sh --method native --searxng-only`. The install has one implementation,
-the one a workstation install uses, so provisioning cannot drift from what is deployed. It used to
-build a Colima container, and by the end that produced something other than what every node was
-actually running.
+**the one a workstation install uses**, so provisioning cannot drift from what is deployed.
 
 `--searxng-only` is what makes that work: a cluster node is search infrastructure, so it needs
 neither a Swift toolchain nor a published release, and the installer's mandatory-SearXNG gate still
@@ -78,11 +75,9 @@ There is no separate container instance for the workstation any more: node1 is t
 SearXNG is the same native `launchd` service as every other node's, and it binds `0.0.0.0:8888`
 like the rest of the cluster. The container path in `deploy/docker-compose.yml` is unused here.
 
-An earlier version of this page described a Docker Desktop instance on this Mac and a
-`com.mcpsearch.docker-autostart` LaunchAgent that existed to start it at login. **Neither is
-present**: no SearXNG container exists on any machine, Docker Desktop is not running, and the agent
-is not installed. It was there because the container needed Docker running; the native service does
-not.
+**No SearXNG container runs on any machine**, Docker Desktop is not running, and no
+`com.mcpsearch.docker-autostart` LaunchAgent is installed. The native service does not need Docker
+running at login, which is what such an agent would have existed for.
 ### Traps worth knowing before touching another node
 
 The first still applies to the native provisioner; the other three belong to the container path,
@@ -162,10 +157,9 @@ about the network path:
    returns `rpz.biznet.` with `202.169.44.80`, an address that serves nothing — hence HTTP 000.
    Only other names are affected: `www.bing.com` and `search.brave.com` resolve normally.
 
-   An earlier version of this page concluded that the block "applied to every resolver
-   including 8.8.8.8 and 1.1.1.1", and that no resolver change could help. **That was wrong.**
-   Those queries agreed because they never left the ISP — only UDP/53 is redirected. The
-   responder identifies itself, which is what settles it:
+   The block does **not** apply to every resolver. Queries to 8.8.8.8 and 1.1.1.1 appear to agree
+   only because they never leave the ISP — **only UDP/53 is redirected**. The responder identifies
+   itself, which is what settles it:
 
    ```bash
    dig @1.1.1.1 CH TXT id.server       # UDP/53 → "noc-dev"  (the ISP's Unbound 1.19.2)

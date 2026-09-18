@@ -40,10 +40,10 @@ swift run mcps-mon --probe    # also measure provider latency and errors on ever
 ```
 
 `node1` in that frame is **this** machine. The local instance is probed over loopback and named
-after the host, and its remote entry is then dropped rather than listed twice. The list used to
-carry a loopback `this-mac` *and* `node1`, which made four machines report as five — and because
-the engine warning threshold is a fraction of the node count, that duplicate doubled one node's
-failing engine into *"unavailable on 2 node(s)"*, a fleet-level warning for a single machine.
+after the host, and its remote entry is then dropped rather than listed twice. **A machine is counted
+once**, which matters because the engine warning threshold is a fraction of the node count: a duplicate
+would turn one machine's failing engine into *"unavailable on 2 node(s)"* — a fleet-level warning for a
+single machine.
 
 `macbook-ab` is absent **by design**: it binds loopback only, so no other machine can reach it. It
 appears as the local node when the monitor runs there. To have it probed from elsewhere, rebind it
