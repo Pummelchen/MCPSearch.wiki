@@ -21,4 +21,6 @@ For anything not listed here, open an issue at <https://github.com/Pummelchen/MC
 
 ## Open
 
-**Nothing.** Every entry has been closed and deleted.
+| # | Problem | Status | What it needs |
+| --- | --- | --- | --- |
+| **T7** | **`main` is unprotected, so every check on this project is advisory.** Verified rather than assumed: the branch-protection API answers `404 Branch not protected` and the rulesets list is empty. Nothing stops a failing change from being merged, and a required check that cannot block a merge is a report rather than a gate. Some of this repository's own automation pushes to `main` directly, which protection would either permit explicitly or stop | **Open** | A ruleset or branch-protection rule on `main` that requires the CI jobs — `build-and-test` and `static-analysis` — before a merge lands. `RELEASE.md` Part 2 already records the current state and its consequence |
